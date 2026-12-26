@@ -1,0 +1,159 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenJustice AI - Legal Research</title>
+<style>
+body{margin:0;background:#101827;color:#f1f5f9;font-family:Arial,sans-serif}
+header{background:#172b46;padding:24px 18px;text-align:center}
+h1{margin:0;color:#80c7ff}
+main{max-width:720px;margin:auto;padding:20px}
+.card{background:#1c293b;padding:20px;border-radius:12px;margin:16px 0}
+label{display:block;margin:16px 0 7px;font-weight:bold}
+select,input,textarea{box-sizing:border-box;width:100%;padding:13px;border-radius:7px;border:1px solid #52647a;background:#101827;color:white;font-size:16px}
+textarea{min-height:110px}
+button{background:#1684d6;color:white;border:0;padding:14px 20px;border-radius:8px;font-size:16px;font-weight:bold;width:100%;margin-top:18px}
+a{color:#80c7ff}
+.result{padding:14px;background:#263950;border-radius:8px;margin:12px 0}
+.small{font-size:13px;color:#bdc9d8;line-height:1.5}
+footer{text-align:center;padding:24px;color:#bdc9d8}
+</style>
+</head>
+<body>
+<header>
+<h1>OpenJustice AI</h1>
+<p>Legal Research & Public Legal Information</p>
+</header>
+
+<main>
+<div class="card">
+<h2>Legal Research Assistant</h2>
+<p>Select a jurisdiction and legal subject to begin organizing your research.</p>
+
+<label for="jurisdiction">Jurisdiction</label>
+<select id="jurisdiction">
+<option value="Federal United States">Federal Law</option>
+<option>Alabama</option><option>Alaska</option>
+<option>Arizona</option><option>Arkansas</option>
+<option>California</option><option>Colorado</option>
+<option>Connecticut</option><option>Delaware</option>
+<option>Florida</option><option>Georgia</option>
+<option>Hawaii</option><option>Idaho</option>
+<option>Illinois</option><option>Indiana</option>
+<option>Iowa</option><option>Kansas</option>
+<option>Kentucky</option><option>Louisiana</option>
+<option>Maine</option><option>Maryland</option>
+<option>Massachusetts</option><option>Michigan</option>
+<option>Minnesota</option><option>Mississippi</option>
+<option>Missouri</option><option>Montana</option>
+<option>Nebraska</option><option>Nevada</option>
+<option>New Hampshire</option><option>New Jersey</option>
+<option>New Mexico</option><option>New York</option>
+<option>North Carolina</option><option>North Dakota</option>
+<option>Ohio</option><option>Oklahoma</option>
+<option>Oregon</option><option>Pennsylvania</option>
+<option>Rhode Island</option><option>South Carolina</option>
+<option>South Dakota</option><option>Tennessee</option>
+<option>Texas</option><option>Utah</option>
+<option>Vermont</option><option>Virginia</option>
+<option>Washington</option><option>West Virginia</option>
+<option>Wisconsin</option><option>Wyoming</option>
+</select>
+
+<label for="area">Area of Law</label>
+<select id="area">
+<option>Criminal Law</option>
+<option>Civil Law</option>
+<option>Commercial Law</option>
+<option>Constitutional Law</option>
+<option>Family Law</option>
+<option>Property Law</option>
+<option>Employment Law</option>
+<option>Evidence</option>
+<option>Civil Procedure</option>
+<option>Criminal Procedure</option>
+<option>Appeals</option>
+</select>
+
+<label for="question">Research Question</label>
+<textarea id="question" placeholder="Enter a general legal research question. Do not include confidential personal information."></textarea>
+
+<button onclick="research()">Start Legal Research</button>
+</div>
+
+<div class="card" id="results" hidden>
+<h2>Research Starting Points</h2>
+<div id="output"></div>
+</div>
+
+<div class="card">
+<h3>Official Federal Research Sources</h3>
+<p><a href="https://uscode.house.gov/" target="_blank">United States Code</a></p>
+<p><a href="https://www.congress.gov/" target="_blank">Congress.gov</a></p>
+<p><a href="https://www.supremecourt.gov/" target="_blank">U.S. Supreme Court</a></p>
+<p><a href="https://www.govinfo.gov/" target="_blank">Government Publishing Office</a></p>
+<p><a href="https://www.courtlistener.com/" target="_blank">CourtListener - Case Law Search</a></p>
+</div>
+
+<div class="card">
+<h3>Important Notice</h3>
+<p class="small">This prototype organizes legal research and links to research resources. It does not yet provide AI-generated legal analysis, verify current law, or replace an attorney. Always verify statutes, regulations, cases, court rules, and deadlines using authoritative sources for the correct jurisdiction and date.</p>
+</div>
+</main>
+
+<footer>OpenJustice AI | Legal Information & Research</footer>
+
+<script>
+function research(){
+const jurisdiction=document.getElementById("jurisdiction").value;
+const area=document.getElementById("area").value;
+const question=document.getElementById("question").value.trim();
+
+if(!question){
+alert("Please enter a research question.");
+return;
+}
+
+const output=document.getElementById("output");
+const q=encodeURIComponent(question);
+const subject=encodeURIComponent(area);
+const state=encodeURIComponent(jurisdiction);
+
+let links="";
+
+if(jurisdiction==="Federal United States"){
+links=`
+<div class="result"><a target="_blank" href="https://www.google.com/search?q=site%3Auscode.house.gov+${q}">Search the U.S. Code</a></div>
+<div class="result"><a target="_blank" href="https://www.google.com/search?q=site%3Acongress.gov+${q}">Search Congress.gov</a></div>
+<div class="result"><a target="_blank" href="https://www.google.com/search?q=site%3Asupremecourt.gov+${q}">Search Supreme Court materials</a></div>
+`;
+}else{
+links=`
+<div class="result"><a target="_blank" href="https://www.google.com/search?q=${state}+official+legislature+${q}">Find official state statutes and legislation</a></div>
+<div class="result"><a target="_blank" href="https://www.google.com/search?q=${state}+official+court+opinions+${q}">Find state court opinions</a></div>
+<div class="result"><a target="_blank" href="https://www.google.com/search?q=${state}+official+court+rules+${q}">Find state court rules</a></div>
+`;
+}
+
+output.innerHTML=`
+<p><strong>Jurisdiction:</strong> ${jurisdiction}</p>
+<p><strong>Subject:</strong> ${area}</p>
+<p><strong>Question:</strong> ${escapeHTML(question)}</p>
+<h3>Research links</h3>
+${links}
+<p class="small">These are research starting points, not verified legal conclusions. Confirm that each source is official, current, and applicable to your matter.</p>
+`;
+
+document.getElementById("results").hidden=false;
+}
+
+function escapeHTML(value){
+return value.replace(/[&<>"']/g,function(c){
+return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+});
+}
+</script>
+</body>
+</html>
