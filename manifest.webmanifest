@@ -1,0 +1,9 @@
+{
+  "name": "OpenJustice AI Courtroom Practice",
+  "short_name": "OpenJustice",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f7fa",
+  "theme_color": "#142b43",
+  "description": "Beginner courtroom practice simulator"
+}
