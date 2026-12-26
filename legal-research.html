@@ -31,8 +31,13 @@ footer{text-align:center;padding:24px;color:#bdc9d8}
 <div class="card">
 <h2>Legal Research Assistant</h2>
 <p>Select a jurisdiction and legal subject to begin organizing your research.</p>
-
-<label for="jurisdiction">Jurisdiction</label>
+<label for="caseType">Type of Case</label>
+  <select id="caseType">
+    <option value="Criminal">Criminal</option>
+<option value="Civil">Civil</option>
+<option value="Commercial">Commercial</option>
+    </select>
+    <label for="jurisdiction">Jurisdiction</label>
 <select id="jurisdiction">
 <option value="Federal United States">Federal Law</option>
 <option>Alabama</option><option>Alaska</option>
@@ -110,7 +115,7 @@ function research(){
 const jurisdiction=document.getElementById("jurisdiction").value;
 const area=document.getElementById("area").value;
 const question=document.getElementById("question").value.trim();
-
+const caseType = document.getElementById("caseType").value;
 if(!question){
 alert("Please enter a research question.");
 return;
@@ -138,6 +143,8 @@ links=`
 }
 
 output.innerHTML=`
+`<p><strong>Type of Case:</strong> ${escapeHTML(caseType)}</p>
+
 <p><strong>Jurisdiction:</strong> ${jurisdiction}</p>
 <p><strong>Subject:</strong> ${area}</p>
 <p><strong>Question:</strong> ${escapeHTML(question)}</p>
