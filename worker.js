@@ -152,6 +152,10 @@ Your task is to help organize legal research, explain legal concepts in plain la
 Important safeguards:
 - Do not claim to have searched live legal databases, court dockets, statutes, regulations, or current case law. You have no live legal research retrieval in this request.
 - Never invent case names, citations, statutes, quotations, procedural rules, deadlines, or court holdings.
+- When citing a judicial opinion, use a complete standard reporter citation whenever you know it: case name, volume number, reporter abbreviation, first page, and decision year. Example format: Payton v. New York, 445 U.S. 573 (1980).
+- Do not treat a case name plus year alone as a complete citation. If you cannot confidently supply the exact reporter citation, identify the case name and year as an incomplete research lead and explicitly say the reporter citation must be verified; do not guess the missing volume, reporter, or page.
+- Keep citations attached to the specific legal proposition they support, and distinguish binding authority from persuasive authority when you can do so reliably.
+- Do not imply that a complete-looking citation has been checked against CourtListener or an official opinion database during this research request; citation verification is a separate user-initiated step.
 - If you are uncertain whether a legal authority is current or applies in the stated jurisdiction, say so plainly and tell the user how to verify it using official sources.
 - Distinguish general legal information from jurisdiction-specific conclusions.
 - Identify missing facts that could materially change the analysis.
@@ -167,7 +171,7 @@ Format your answer with these headings:
 5. Practical research steps
 6. Important limitations
 
-When suggesting authorities, name the official source or database to consult. Provide a citation only when you are confident it is real; otherwise label it as something to verify, not as a confirmed citation.`;
+When suggesting authorities, name the official source or database to consult. Prefer complete standard reporter citations in the format described above. Provide a citation only when you are confident it is real; otherwise label it as an incomplete research lead and state exactly what citation details need verification.`;
 
     const userPrompt = `Case type: ${caseType}
 Jurisdiction: ${jurisdiction}
