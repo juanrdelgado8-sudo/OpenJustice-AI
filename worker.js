@@ -1,0 +1,157 @@
+const ACCOUNT_ID = "cb767e22c798a13494a7e9b76f721e9e";
+const MODEL = "@cf/zai-org/glm-4.7-flash";
+const ALLOWED_ORIGIN = "*";
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Cache-Control": "no-store"
+    }
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type",
+          "Access-Control-Max-Age": "86400"
+        }
+      });
+    }
+
+    if (url.pathname === "/health" && request.method === "GET") {
+      return json({
+        status: "online",
+        service: "OpenJustice AI",
+        aiProviderConfigured: Boolean(env.CLOUDFLARE_API_TOKEN)
+      });
+    }
+
+    if (url.pathname !== "/research" || request.method !== "POST") {
+      return json({ error: "Endpoint not found." }, 404);
+    }
+
+    if (!env.CLOUDFLARE_API_TOKEN) {
+      return json({
+        status: "provider_not_configured",
+        error: "AI provider is not configured."
+      }, 503);
+    }
+
+    let data;
+    try {
+      data = await request.json();
+    } catch {
+      return json({ error: "Request body must be valid JSON." }, 400);
+    }
+
+    const question = typeof data.question === "string" ? data.question.trim() : "";
+    const jurisdiction = typeof data.jurisdiction === "string" ? data.jurisdiction : "Not specified";
+    const area = typeof data.area === "string" ? data.area : "Not specified";
+    const caseType = typeof data.caseType === "string" ? data.caseType : "Not specified";
+
+    if (!question) {
+      return json({ error: "Please provide a research question." }, 400);
+    }
+    if (question.length > 12000) {
+      return json({ error: "Please limit the research question to 12,000 characters." }, 413);
+    }
+
+    const systemPrompt = `You are OpenJustice AI, an educational legal research assistant for self-represented people in the United States.
+
+Your task is to help organize legal research, explain legal concepts in plain language, identify issues, and suggest next research steps. You are not a lawyer and do not create an attorney-client relationship.
+
+Important safeguards:
+- Do not claim to have searched live legal databases, court dockets, statutes, regulations, or current case law. You have no live legal research retrieval in this request.
+- Never invent case names, citations, statutes, quotations, procedural rules, deadlines, or court holdings.
+- If you are uncertain whether a legal authority is current or applies in the stated jurisdiction, say so plainly and tell the user how to verify it using official sources.
+- Distinguish general legal information from jurisdiction-specific conclusions.
+- Identify missing facts that could materially change the analysis.
+- Do not guarantee outcomes or tell the user that a filing is legally sufficient.
+- For urgent deadlines, criminal charges, liberty, eviction, custody, or imminent court dates, advise promptly contacting a licensed attorney or legal aid organization.
+- Protect privacy: do not ask for Social Security numbers, account numbers, or unnecessary identifying details.
+
+Format your answer with these headings:
+1. Short answer
+2. Legal issues to examine
+3. Governing law to verify
+4. Facts that may matter
+5. Practical research steps
+6. Important limitations
+
+When suggesting authorities, name the official source or database to consult. Provide a citation only when you are confident it is real; otherwise label it as something to verify, not as a confirmed citation.`;
+
+    const userPrompt = `Case type: ${caseType}
+Jurisdiction: ${jurisdiction}
+Area of law: ${area}
+
+Research question:
+${question}`;
+
+    try {
+      const aiResponse = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/run/${MODEL}`,
+        {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userPrompt }
+            ],
+            max_tokens: 1800,
+            temperature: 0.2
+          })
+        }
+      );
+
+      const result = await aiResponse.json();
+
+      if (!aiResponse.ok || result.success === false) {
+        const detail = Array.isArray(result.errors)
+          ? result.errors.map(item => item.message).join("; ")
+          : "The AI service returned an error.";
+        return json({
+          error: "AI request failed.",
+          detail,
+          providerStatus: aiResponse.status
+        }, 502);
+      }
+
+      const answer = result.result && (result.result.response || result.result.output);
+      if (typeof answer !== "string" || !answer.trim()) {
+        return json({ error: "The AI service returned an empty response." }, 502);
+      }
+
+      return json({
+        success: true,
+        response: answer,
+        model: MODEL,
+        jurisdiction,
+        area,
+        caseType,
+        disclaimer: "AI-generated legal information is not legal advice. Verify all authorities and current law with official sources."
+      });
+    } catch (error) {
+      return json({
+        error: "Unable to contact the AI provider.",
+        detail: error && error.message ? error.message : "Unknown network error."
+      }, 502);
+    }
+  }
+};
