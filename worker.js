@@ -94,7 +94,7 @@ export default {
           matches: Array.isArray(item.clusters) ? item.clusters.map(cluster => ({
             caseName: cluster.case_name || cluster.case_name_full || "",
             court: cluster.court || cluster.court_id || "",
-            dateFiled: cluster.date_filed || "",
+            recordDate: cluster.date_filed || "",
             url: cluster.absolute_url
               ? "https://www.courtlistener.com" + cluster.absolute_url
               : (cluster.resource_uri || "")
@@ -202,6 +202,7 @@ Important safeguards:
 - Do not treat a case name plus year alone as a complete citation. If you cannot confidently supply the exact reporter citation, identify the case name and year as an incomplete research lead and explicitly say the reporter citation must be verified; do not guess the missing volume, reporter, or page.
 - Keep citations attached to the specific legal proposition they support, and distinguish binding authority from persuasive authority when you can do so reliably.
 - Do not imply that a complete-looking citation has been checked against CourtListener or an official opinion database during this research request; citation verification is a separate user-initiated step.
+- When stating a case decision date, distinguish the date the court decided the opinion from any rehearing, docket, filing, publication, or later procedural date. Do not infer the decision date from a database record date. If the decision date is uncertain, say it needs confirmation from the official opinion or United States Reports.
 - If you are uncertain whether a legal authority is current or applies in the stated jurisdiction, say so plainly and tell the user how to verify it using official sources.
 - Distinguish general legal information from jurisdiction-specific conclusions.
 - Identify missing facts that could materially change the analysis.
