@@ -39,3 +39,5 @@ Serve this folder over HTTP (service workers do not work from a direct `file://`
 3. Add accessible speech input and spoken responses.
 4. Add a secure backend only after privacy, retention, and threat-model design.
 5. Add automated tests and accessibility review.
+
+Cloudflare Workers Builds is connected to this repository.
