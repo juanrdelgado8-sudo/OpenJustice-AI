@@ -85,7 +85,7 @@ footer{text-align:center;padding:24px;color:#bdc9d8}
 <label for="question">Research Question</label>
 <textarea id="question" placeholder="Enter a general legal research question. Do not include confidential personal information."></textarea>
 
-<button onclick="research()">Start Legal Research</button>
+<button id="startResearch" type="button">Start Legal Research</button>
 </div>
 
 <div class="card" id="results" hidden>
@@ -167,6 +167,8 @@ async function research(){
       "<p class=\"small\">The research request could not be completed. Please try again later.</p>";
   }
 }
+
+document.getElementById("startResearch").addEventListener("click", research);
 
 function escapeHTML(value){
 return value.replace(/[&<>"']/g,function(c){
