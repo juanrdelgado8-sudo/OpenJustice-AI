@@ -101,11 +101,57 @@ export default {
           })) : []
         }));
 
+        // Search by case name when the answer has no reporter citations.
+        const casePattern = /\\b([A-Z][A-Za-z’'.&-]*(?:\\s+[A-Z][A-Za-z’'.&-]*){0,5}\\s+v\\.\\s+[A-Z][A-Za-z’'.&-]*(?:\\s+[A-Z][A-Za-z’'.&-]*){0,6})(?:\\s*\\((\\d{4})\\))?/g;
+        const caseLeads = [];
+        let caseMatch;
+        while ((caseMatch = casePattern.exec(textToVerify)) !== null) {
+          const name = caseMatch[1].trim();
+          if (!caseLeads.some(item => item.name.toLowerCase() === name.toLowerCase())) {
+            caseLeads.push({ name, year: caseMatch[2] || "" });
+          }
+          if (caseLeads.length >= 8) break;
+        }
+
+        const caseNameSearches = [];
+        if (citations.length === 0 && caseLeads.length > 0) {
+          for (const lead of caseLeads) {
+            const query = 'caseName:"' + lead.name + '"' +
+              (lead.year ? " AND dateFiled:[" + lead.year + "-01-01 TO " + lead.year + "-12-31]" : "");
+            const searchUrl = "https://www.courtlistener.com/api/rest/v4/search/?" +
+              new URLSearchParams({ q: query, type: "o" }).toString();
+            const searchResponse = await fetch(searchUrl, {
+              headers: { "Authorization": `Token ${env.COURTLISTENER_API_TOKEN}` }
+            });
+            if (!searchResponse.ok) {
+              caseNameSearches.push({ caseName: lead.name, year: lead.year, status: "search_error", matches: [] });
+              continue;
+            }
+            const searchData = await searchResponse.json();
+            const results = Array.isArray(searchData.results) ? searchData.results : [];
+            caseNameSearches.push({
+              caseName: lead.name,
+              year: lead.year,
+              status: results.length ? "search_matches_found" : "no_search_match",
+              matches: results.slice(0, 5).map(result => ({
+                caseName: result.caseName || result.case_name || "",
+                citations: Array.isArray(result.citation) ? result.citation : [],
+                court: result.court || result.court_id || "",
+                dateFiled: result.dateFiled || result.date_filed || "",
+                url: result.absolute_url || (result.cluster_id
+                  ? "https://www.courtlistener.com/?type=o&q=" + encodeURIComponent('caseName:"' + lead.name + '"')
+                  : "")
+              }))
+            });
+          }
+        }
+
         return json({
           success: true,
-          source: "CourtListener Citation Lookup API v4",
+          source: "CourtListener Citation Lookup API v4" + (caseNameSearches.length ? " and Case Law Search API v4" : ""),
           checkedAt: new Date().toISOString(),
-          citations
+          citations,
+          caseNameSearches
         });
       } catch (error) {
         return json({
