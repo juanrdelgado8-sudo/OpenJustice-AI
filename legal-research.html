@@ -196,7 +196,7 @@ async function verifyCitations(){
             "<p class='small'><strong>" + escapeHTML(match.caseName || "Case name unavailable") + "</strong>" +
             (match.citations && match.citations.length ? " — " + escapeHTML(match.citations.join("; ")) : "") +
             (match.court ? " — " + escapeHTML(match.court) : "") +
-            (match.dateFiled ? " (" + escapeHTML(match.dateFiled) + ")" : "") +
+            (match.recordDate ? " — CourtListener date field: " + escapeHTML(match.recordDate) : "") +
             (match.url ? " <a href='" + escapeHTML(match.url) + "' target='_blank' rel='noopener'>Open record</a>" : "") +
             "</p>"
           ).join("");
@@ -206,7 +206,7 @@ async function verifyCitations(){
              item.status === "no_search_match" ? "No matching case record found." : "Case-name search could not be completed.") +
             "</p>" + matches + "</div>";
         }).join("") +
-        "<p class='small'>These are possible name-search matches, not verified citations. Confirm the case identity, read the opinion, and check later treatment before relying on it.</p>";
+        "<p class='small'>These are possible name-search matches, not verified citations. Any CourtListener date field shown is a database record date and may not be the opinion decision date. Confirm the decision date from the official opinion, then check later treatment before relying on it.</p>";
       return;
     }
     citationResults.innerHTML = "<h3>Citation verification results</h3>" +
@@ -219,7 +219,7 @@ async function verifyCitations(){
         const matches = item.matches.map(match =>
           "<p class='small'>" + escapeHTML(match.caseName || "Case name unavailable") +
           (match.court ? " — " + escapeHTML(match.court) : "") +
-          (match.dateFiled ? " (" + escapeHTML(match.dateFiled) + ")" : "") +
+          (match.recordDate ? " — CourtListener date field: " + escapeHTML(match.recordDate) : "") +
           (match.url ? " <a href='" + escapeHTML(match.url) + "' target='_blank' rel='noopener'>Open record</a>" : "") +
           "</p>"
         ).join("");
@@ -228,7 +228,7 @@ async function verifyCitations(){
           (item.error ? "<p class='small'>" + escapeHTML(item.error) + "</p>" : "") +
           "</div>";
       }).join("") +
-      "<p class='small'>A database match confirms that a citation record exists; it does not prove that the case supports the AI's legal proposition, remains good law, or controls in the selected jurisdiction. Review the opinion and later treatment.</p>";
+      "<p class='small'>A database match confirms that a citation record exists; it does not prove that the case supports the AI's legal proposition, remains good law, or controls in the selected jurisdiction. Any CourtListener date field shown is not necessarily the opinion decision date; verify the decision date from the official opinion. Review the opinion and later treatment.</p>";
   } catch (error) {
     citationResults.innerHTML = "<p class='small'>Verification unavailable: " + escapeHTML(error.message) + "</p>";
   }
