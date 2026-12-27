@@ -35,8 +35,84 @@ export default {
       return json({
         status: "online",
         service: "OpenJustice AI",
-        aiProviderConfigured: Boolean(env.CLOUDFLARE_API_TOKEN)
+        aiProviderConfigured: Boolean(env.CLOUDFLARE_API_TOKEN),
+        citationVerificationConfigured: Boolean(env.COURTLISTENER_API_TOKEN)
       });
+    }
+
+    if (url.pathname === "/verify-citations" && request.method === "POST") {
+      if (!env.COURTLISTENER_API_TOKEN) {
+        return json({
+          error: "Citation verification is not configured yet.",
+          status: "citation_provider_not_configured"
+        }, 503);
+      }
+
+      let verificationRequest;
+      try {
+        verificationRequest = await request.json();
+      } catch {
+        return json({ error: "Request body must be valid JSON." }, 400);
+      }
+
+      const textToVerify = typeof verificationRequest.text === "string"
+        ? verificationRequest.text.trim()
+        : "";
+      if (!textToVerify) {
+        return json({ error: "Please provide text containing legal citations." }, 400);
+      }
+      if (textToVerify.length > 60000) {
+        return json({ error: "Please limit citation verification text to 60,000 characters." }, 413);
+      }
+
+      try {
+        const lookupResponse = await fetch(
+          "https://www.courtlistener.com/api/rest/v4/citation-lookup/",
+          {
+            method: "POST",
+            headers: {
+              "Authorization": `Token ${env.COURTLISTENER_API_TOKEN}`,
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            body: new URLSearchParams({ text: textToVerify })
+          }
+        );
+
+        const lookupData = await lookupResponse.json();
+        if (!lookupResponse.ok || !Array.isArray(lookupData)) {
+          return json({
+            error: "The citation database could not complete the lookup.",
+            providerStatus: lookupResponse.status
+          }, 502);
+        }
+
+        const citations = lookupData.map(item => ({
+          citation: item.citation || "",
+          normalizedCitations: Array.isArray(item.normalized_citations) ? item.normalized_citations : [],
+          status: item.status,
+          error: item.error_message || "",
+          matches: Array.isArray(item.clusters) ? item.clusters.map(cluster => ({
+            caseName: cluster.case_name || cluster.case_name_full || "",
+            court: cluster.court || cluster.court_id || "",
+            dateFiled: cluster.date_filed || "",
+            url: cluster.absolute_url
+              ? "https://www.courtlistener.com" + cluster.absolute_url
+              : (cluster.resource_uri || "")
+          })) : []
+        }));
+
+        return json({
+          success: true,
+          source: "CourtListener Citation Lookup API v4",
+          checkedAt: new Date().toISOString(),
+          citations
+        });
+      } catch (error) {
+        return json({
+          error: "Unable to contact the citation database.",
+          detail: error && error.message ? error.message : "Unknown network error."
+        }, 502);
+      }
     }
 
     if (url.pathname !== "/research" || request.method !== "POST") {
