@@ -102,7 +102,7 @@ export default {
         }));
 
         // Search by case name when the answer has no reporter citations.
-        const casePattern = /\\b([A-Z][A-Za-z’'.&-]*(?:\\s+[A-Z][A-Za-z’'.&-]*){0,5}\\s+v\\.\\s+[A-Z][A-Za-z’'.&-]*(?:\\s+[A-Z][A-Za-z’'.&-]*){0,6})(?:\\s*\\((\\d{4})\\))?/g;
+        const casePattern = /\b([A-Z][A-Za-z’'.&-]*(?:\s+[A-Z][A-Za-z’'.&-]*){0,5}\s+v\.\s+[A-Z][A-Za-z’'.&-]*(?:\s+[A-Z][A-Za-z’'.&-]*){0,6})(?:\s*\((\d{4})\))?/g;
         const caseLeads = [];
         let caseMatch;
         while ((caseMatch = casePattern.exec(textToVerify)) !== null) {
