@@ -160,6 +160,7 @@ async function research(){
       "<p><strong>Question:</strong> " + escapeHTML(question) + "</p>" +
       "<div class=\"result answer\" id=\"researchAnswer\">" + escapeHTML(data.response || "No response was returned.") + "</div>" +
       "<button id=\"verifyCitationsBtn\" type=\"button\" onclick=\"verifyCitations()\">Verify Case Citations</button>" +
+      "<button id=\"retrieveOpinionsBtn\" type=\"button\" onclick=\"retrieveOpinions()\">Retrieve Full Court Opinions</button>" +
       "<div id=\"citationResults\" aria-live=\"polite\"></div>" +
       "<p class=\"small\">" + escapeHTML(data.disclaimer || "AI-generated legal information is not legal advice. Verify all authorities against current official sources.") + "</p>";
   } catch (error) {
@@ -231,6 +232,55 @@ async function verifyCitations(){
       "<p class='small'>A database match confirms that a citation record exists; it does not prove that the case supports the AI's legal proposition, remains good law, or controls in the selected jurisdiction. Any CourtListener date field shown is not necessarily the opinion decision date; verify the decision date from the official opinion. Review the opinion and later treatment.</p>";
   } catch (error) {
     citationResults.innerHTML = "<p class='small'>Verification unavailable: " + escapeHTML(error.message) + "</p>";
+  }
+}
+
+
+async function retrieveOpinions(){
+  const answer = document.getElementById("researchAnswer");
+  const panel = document.getElementById("citationResults");
+  if (!answer || !panel) return;
+  panel.innerHTML = "<p class='small'>Retrieving available opinion text from CourtListener...</p>";
+  try {
+    const response = await fetch(OPENJUSTICE_API_URL + "/retrieve-opinions", {
+      method: "POST",
+      mode: "cors",
+      cache: "no-store",
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify({ text: answer.innerText })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Opinion retrieval failed.");
+    const cases = Array.isArray(data.cases) ? data.cases : [];
+    if (!cases.length) {
+      panel.innerHTML = "<p class='small'>No standard case citations were found for opinion retrieval.</p>";
+      return;
+    }
+    panel.innerHTML = "<h3>Retrieved court opinion materials</h3>" +
+      cases.map(item => {
+        const matches = (item.matches || []).map(match => {
+          const opinions = (match.opinionTexts || []).map(opinion =>
+            "<div class='result'><p><strong>Opinion text retrieved</strong>" +
+            (opinion.opinionType ? " — " + escapeHTML(opinion.opinionType) : "") +
+            (opinion.author ? " — " + escapeHTML(String(opinion.author)) : "") +
+            "</p><p class='small'>" + escapeHTML((opinion.text || "").slice(0, 2600)) +
+            ((opinion.text || "").length > 2600 ? " … [excerpt shortened for display]" : "") +
+            "</p></div>"
+          ).join("");
+          return "<div class='result'><strong>" + escapeHTML(match.caseName || "Case name unavailable") +
+            "</strong><p class='small'>" + escapeHTML(match.citation || item.citation || "") +
+            (match.courtListenerDateField ? " — CourtListener date field: " + escapeHTML(match.courtListenerDateField) : "") +
+            (match.recordUrl ? " — <a href='" + escapeHTML(match.recordUrl) + "' target='_blank' rel='noopener'>Open case record</a>" : "") +
+            "</p><p class='small'>" + (match.retrievalStatus === "opinion_text_retrieved" ? "Opinion text retrieved." : "No opinion text was available for this record.") +
+            "</p>" + opinions + "</div>";
+        }).join("");
+        return "<h4>" + escapeHTML(item.citation || "Citation") + "</h4>" +
+          (matches || "<p class='small'>No matching case record was returned.</p>");
+      }).join("") +
+      "<p class='small'>" + escapeHTML(data.note || "Retrieved text is source material, not a legal holding verification.") +
+      " The next stage will compare the AI's specific legal propositions against the retrieved opinion text.</p>";
+  } catch (error) {
+    panel.innerHTML = "<p class='small'>Opinion retrieval unavailable: " + escapeHTML(error.message) + "</p>";
   }
 }
 
