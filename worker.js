@@ -189,41 +189,54 @@ export default {
             });
             if (!clusterResponse.ok) { records.push({ caseName: cluster.case_name || "", retrievalStatus: "case_record_unavailable", opinionTexts: [] }); continue; }
             const clusterData = await clusterResponse.json();
-            let opinionLinks = Array.isArray(clusterData.sub_opinions) ? clusterData.sub_opinions : [];
-            // Some clusters omit usable sub_opinions links. Fall back to the
-            // Opinions endpoint filtered by cluster ID.
-            if (!opinionLinks.length) {
-              const listUrl = "https://www.courtlistener.com/api/rest/v4/opinions/?" +
-                new URLSearchParams({ cluster: String(clusterData.id || cluster.id), fields: "id,type,author,html_with_citations,plain_text" });
-              const listResponse = await fetch(listUrl, {
-                headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN }
-              });
-              if (listResponse.ok) {
-                const listData = await listResponse.json();
-                opinionLinks = Array.isArray(listData.results) ? listData.results.map(item =>
-                  item && item.id ? "/api/rest/v4/opinions/" + item.id + "/" : ""
-                ).filter(Boolean) : [];
+            // Use both the cluster's linked opinions and a direct Opinions API
+            // query. Some records expose one route more reliably than the other.
+            let opinionLinks = Array.isArray(clusterData.sub_opinions) ? clusterData.sub_opinions.slice() : [];
+            const clusterId = String(clusterData.id || cluster.id);
+            const opinionFields = "id,type,author,html_with_citations,plain_text,html,html_lawbox,html_columbia,xml_harvard";
+            const listUrl = "https://www.courtlistener.com/api/rest/v4/opinions/?" +
+              new URLSearchParams({ cluster: clusterId, fields: opinionFields, page_size: "20" });
+            const listResponse = await fetch(listUrl, {
+              headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN }
+            });
+            if (listResponse.ok) {
+              const listData = await listResponse.json();
+              const listedOpinions = Array.isArray(listData.results) ? listData.results : [];
+              for (const item of listedOpinions) {
+                if (item && item.id && !opinionLinks.some(link =>
+                  (typeof link === "string" && link.includes("/opinions/" + item.id + "/")) ||
+                  (link && typeof link === "object" && (link.id === item.id || String(link.resource_uri || "").includes("/opinions/" + item.id + "/")))
+                )) {
+                  opinionLinks.push("/api/rest/v4/opinions/" + item.id + "/");
+                }
               }
             }
             const opinionTexts = [];
-            for (const link of opinionLinks.slice(0, 3)) {
+            for (const link of opinionLinks.slice(0, 5)) {
               const opinionUrl = typeof link === "string" ? link :
                 (link && link.resource_uri ? link.resource_uri :
                 (link && link.id ? "/api/rest/v4/opinions/" + link.id + "/" : ""));
               if (!opinionUrl) continue;
               const absoluteOpinionUrl = opinionUrl.startsWith("http") ? opinionUrl : "https://www.courtlistener.com" + opinionUrl;
-              const opinionResponse = await fetch(absoluteOpinionUrl + (absoluteOpinionUrl.includes("?") ? "&" : "?") + "fields=id,type,author,html_with_citations,plain_text", {
+              const opinionResponse = await fetch(absoluteOpinionUrl + (absoluteOpinionUrl.includes("?") ? "&" : "?") + "fields=" + encodeURIComponent(opinionFields), {
                 headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN }
               });
               if (!opinionResponse.ok) continue;
               const opinion = await opinionResponse.json();
-              // CourtListener recommends html_with_citations as the most reliable
-              // text field; plain_text is retained as a fallback.
-              let opinionText = typeof opinion.html_with_citations === "string" && opinion.html_with_citations.trim()
-                ? opinion.html_with_citations
-                : (typeof opinion.plain_text === "string" ? opinion.plain_text : "");
+              // Prefer the citation-linked HTML, then try every supported text
+              // representation returned by CourtListener.
+              const textFields = ["html_with_citations", "plain_text", "html", "html_lawbox", "html_columbia", "xml_harvard"];
+              let opinionText = "";
+              let selectedTextField = "";
+              for (const field of textFields) {
+                if (typeof opinion[field] === "string" && opinion[field].trim()) {
+                  opinionText = opinion[field];
+                  selectedTextField = field;
+                  break;
+                }
+              }
               opinionText = opinionText.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
-              if (opinionText) opinionTexts.push({ opinionId: opinion.id, opinionType: opinion.type || "", author: opinion.author || "", text: opinionText.slice(0, 14000), truncated: opinionText.length > 14000 });
+              if (opinionText) opinionTexts.push({ opinionId: opinion.id, opinionType: opinion.type || "", author: opinion.author || "", textField: selectedTextField, text: opinionText.slice(0, 14000), truncated: opinionText.length > 14000 });
             }
             records.push({ caseName: clusterData.case_name || cluster.case_name || "", citation: citation.citation || "", courtListenerDateField: clusterData.date_filed || "", recordUrl: clusterData.absolute_url ? "https://www.courtlistener.com" + clusterData.absolute_url : "", retrievalStatus: opinionTexts.length ? "opinion_text_retrieved" : "no_opinion_text_available", opinionTexts });
           }
