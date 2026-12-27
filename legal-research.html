@@ -185,7 +185,28 @@ async function verifyCitations(){
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Citation verification failed.");
     if (!Array.isArray(data.citations) || data.citations.length === 0) {
-      citationResults.innerHTML = "<p class='small'>No standard case citations were detected in the answer.</p>";
+      const searches = Array.isArray(data.caseNameSearches) ? data.caseNameSearches : [];
+      if (!searches.length) {
+        citationResults.innerHTML = "<p class='small'>No case names or standard reporter citations could be identified in the answer. The AI must provide case names before they can be searched.</p>";
+        return;
+      }
+      citationResults.innerHTML = "<h3>Case-name search results</h3>" +
+        searches.map(item => {
+          const matches = (item.matches || []).map(match =>
+            "<p class='small'><strong>" + escapeHTML(match.caseName || "Case name unavailable") + "</strong>" +
+            (match.citations && match.citations.length ? " — " + escapeHTML(match.citations.join("; ")) : "") +
+            (match.court ? " — " + escapeHTML(match.court) : "") +
+            (match.dateFiled ? " (" + escapeHTML(match.dateFiled) + ")" : "") +
+            (match.url ? " <a href='" + escapeHTML(match.url) + "' target='_blank' rel='noopener'>Open record</a>" : "") +
+            "</p>"
+          ).join("");
+          return "<div class='result'><strong>" + escapeHTML(item.caseName) +
+            (item.year ? " (" + escapeHTML(item.year) + ")" : "") + "</strong><p>" +
+            (item.status === "search_matches_found" ? "Possible case records found — confirm the exact case and citation." :
+             item.status === "no_search_match" ? "No matching case record found." : "Case-name search could not be completed.") +
+            "</p>" + matches + "</div>";
+        }).join("") +
+        "<p class='small'>These are possible name-search matches, not verified citations. Confirm the case identity, read the opinion, and check later treatment before relying on it.</p>";
       return;
     }
     citationResults.innerHTML = "<h3>Citation verification results</h3>" +
