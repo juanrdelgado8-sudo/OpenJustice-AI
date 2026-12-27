@@ -158,7 +158,9 @@ async function research(){
       "<p><strong>Jurisdiction:</strong> " + escapeHTML(jurisdiction) + "</p>" +
       "<p><strong>Area of law:</strong> " + escapeHTML(area) + "</p>" +
       "<p><strong>Question:</strong> " + escapeHTML(question) + "</p>" +
-      "<div class=\"result answer\">" + escapeHTML(data.response || "No response was returned.") + "</div>" +
+      "<div class=\"result answer\" id=\"researchAnswer\">" + escapeHTML(data.response || "No response was returned.") + "</div>" +
+      "<button id=\"verifyCitationsBtn\" type=\"button\" onclick=\"verifyCitations()\">Verify Case Citations</button>" +
+      "<div id=\"citationResults\" aria-live=\"polite\"></div>" +
       "<p class=\"small\">" + escapeHTML(data.disclaimer || "AI-generated legal information is not legal advice. Verify all authorities against current official sources.") + "</p>";
   } catch (error) {
     output.innerHTML =
