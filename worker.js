@@ -133,9 +133,26 @@ ${question}`;
         }, 502);
       }
 
-      const answer = result.result && (result.result.response || result.result.output);
-      if (typeof answer !== "string" || !answer.trim()) {
-        return json({ error: "The AI service returned an empty response." }, 502);
+      const modelResult = result.result || {};
+      const choiceMessage = modelResult.choices && modelResult.choices[0]
+        ? modelResult.choices[0].message
+        : null;
+      const answerCandidates = [
+        modelResult.response,
+        modelResult.output,
+        choiceMessage && choiceMessage.content,
+        choiceMessage && choiceMessage.reasoning
+      ];
+      const answer = answerCandidates.find(value =>
+        typeof value === "string" && value.trim().length > 0
+      );
+
+      if (typeof answer !== "string") {
+        return json({
+          error: "The AI service returned an empty response.",
+          providerStatus: aiResponse.status,
+          responseShape: Object.keys(modelResult)
+        }, 502);
       }
 
       return json({
