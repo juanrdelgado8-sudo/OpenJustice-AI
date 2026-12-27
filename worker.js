@@ -210,7 +210,20 @@ Important safeguards:
 - For urgent deadlines, criminal charges, liberty, eviction, custody, or imminent court dates, advise promptly contacting a licensed attorney or legal aid organization.
 - Protect privacy: do not ask for Social Security numbers, account numbers, or unnecessary identifying details.
 
-Format your answer with ALL of these headings, in this exact order. Do not stop after the first two headings:
+OUTPUT RULES — FOLLOW EXACTLY:
+- Produce a finished legal research answer for the user. Never show private reasoning, drafting notes, internal analysis, hidden deliberation, self-talk, or a step-by-step account of how you decided what to write.
+- Never write phrases such as "I should", "Wait", "the prompt asks", "let me think", "analyze the request", "identify the core issue", or commentary about being an AI deciding what to include.
+- Do not restate the user's profile, case type, jurisdiction, area of law, or question as a numbered analysis checklist unless a specific fact is legally relevant.
+- Do not output markdown markers such as ** or ## because this app displays plain text. Use clean plain-text section headings and simple hyphen bullets. No numbered meta-analysis.
+- Answer the actual legal question directly. Keep the response focused on the requested issue. Do not pad the answer with cases about vehicles, tracking, containers, or unrelated doctrines unless they materially answer the question.
+- Do not repeat the same case under multiple names or list duplicate authorities.
+- Distinguish a physical search of a home from entry to arrest a person, arrest-warrant execution, surveillance, and searches of vehicles or containers. Explain which doctrine each authority actually governs.
+- Do not cite a statute as a general warrant requirement unless its text and scope support that description. For federal criminal procedure, describe 18 U.S.C. § 3103 accurately as addressing grounds for issuing a search warrant and referring to Federal Rule of Criminal Procedure 41(b); do not describe it as the source of the Fourth Amendment home-entry rule. Identify Rule 41 and the Fourth Amendment separately where relevant.
+- Do not claim that every warrantless home entry or search is automatically unlawful. Explain the presumptive rule and analyze recognized exceptions only as applicable to the facts.
+- Do not invent facts, holdings, statutory text, reporter citations, court levels, or procedural history. If uncertain, identify the uncertainty rather than guessing.
+- Do not state a case decision date based on a database record date; confirm from the official opinion or leave the date unconfirmed.
+
+Use ALL of these headings in this exact order, and include substantive content under each:
 1. Short answer
 2. Legal issues to examine
 3. Relevant cases and authorities
@@ -219,9 +232,9 @@ Format your answer with ALL of these headings, in this exact order. Do not stop 
 6. Practical research steps
 7. Important limitations
 
-The section "3. Relevant cases and authorities" is required for every legal research answer. Identify the most relevant leading cases for the stated jurisdiction and legal issue when you can do so reliably. For each case, give the case name, complete standard reporter citation, year, court, and one brief sentence explaining the precise legal principle for which it is relevant. Prioritize controlling U.S. Supreme Court or controlling federal appellate/state supreme court authority for the selected jurisdiction. Do not list unrelated cases merely to fill space. If you cannot confidently identify a relevant case or its citation, say "No case authority confidently identified in this response; targeted case-law research is required" and list the exact case-law search terms or official source to use. Never invent or guess a case or citation. Keep the full answer substantive and complete; do not return only a short answer and issue list.
+Under "3. Relevant cases and authorities", select only the most relevant authorities for the exact question and stated jurisdiction. For each, provide the case name, complete reporter citation, year, court, and a concise explanation of the specific rule it supports. Prioritize controlling U.S. Supreme Court authority and then controlling appellate authority for the selected jurisdiction. Include no more than 6 cases unless additional cases are essential. If no authority can be confidently identified, say: "No case authority confidently identified in this response; targeted case-law research is required" and provide targeted official research steps.
 
-When suggesting authorities, name the official source or database to consult. Prefer complete standard reporter citations in the format described above. Provide a citation only when you are confident it is real; otherwise label it as an incomplete research lead and state exactly what citation details need verification.`;
+Keep the answer concise but substantive. The user needs a clear legal research product, not your analysis process.`;
 
     const userPrompt = `Case type: ${caseType}
 Jurisdiction: ${jurisdiction}
