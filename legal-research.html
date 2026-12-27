@@ -167,6 +167,50 @@ async function research(){
   }
 }
 
+async function verifyCitations(){
+  const answer = document.getElementById("researchAnswer");
+  const citationResults = document.getElementById("citationResults");
+  if (!answer) return;
+  citationResults.innerHTML = "<p class='small'>Checking citations against CourtListener...</p>";
+  try {
+    const response = await fetch(OPENJUSTICE_API_URL + "/verify-citations", {
+      method: "POST",
+      mode: "cors",
+      cache: "no-store",
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify({ text: answer.innerText })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Citation verification failed.");
+    if (!Array.isArray(data.citations) || data.citations.length === 0) {
+      citationResults.innerHTML = "<p class='small'>No standard case citations were detected in the answer.</p>";
+      return;
+    }
+    citationResults.innerHTML = "<h3>Citation verification results</h3>" +
+      data.citations.map(item => {
+        const statusLabel = item.status === 200 ? "Found in CourtListener" :
+          item.status === 300 ? "Multiple possible matches — review required" :
+          item.status === 404 ? "Not found in CourtListener" :
+          item.status === 400 ? "Citation format not recognized" :
+          item.status === 429 ? "Lookup limit reached" : "Unverified";
+        const matches = item.matches.map(match =>
+          "<p class='small'>" + escapeHTML(match.caseName || "Case name unavailable") +
+          (match.court ? " — " + escapeHTML(match.court) : "") +
+          (match.dateFiled ? " (" + escapeHTML(match.dateFiled) + ")" : "") +
+          (match.url ? " <a href='" + escapeHTML(match.url) + "' target='_blank' rel='noopener'>Open record</a>" : "") +
+          "</p>"
+        ).join("");
+        return "<div class='result'><strong>" + escapeHTML(item.citation) +
+          "</strong><p>" + escapeHTML(statusLabel) + "</p>" + matches +
+          (item.error ? "<p class='small'>" + escapeHTML(item.error) + "</p>" : "") +
+          "</div>";
+      }).join("") +
+      "<p class='small'>A database match confirms that a citation record exists; it does not prove that the case supports the AI's legal proposition, remains good law, or controls in the selected jurisdiction. Review the opinion and later treatment.</p>";
+  } catch (error) {
+    citationResults.innerHTML = "<p class='small'>Verification unavailable: " + escapeHTML(error.message) + "</p>";
+  }
+}
+
 function escapeHTML(value){
 return value.replace(/[&<>"']/g,function(c){
 return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
