@@ -41,3 +41,5 @@ Serve this folder over HTTP (service workers do not work from a direct `file://`
 5. Add automated tests and accessibility review.
 
 Cloudflare Workers Builds is connected to this repository.
+
+Cloudflare Workers deployment trigger: repository connection verified.
