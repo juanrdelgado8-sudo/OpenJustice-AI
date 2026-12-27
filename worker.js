@@ -222,7 +222,7 @@ export default {
               let opinionText = typeof opinion.html_with_citations === "string" && opinion.html_with_citations.trim()
                 ? opinion.html_with_citations
                 : (typeof opinion.plain_text === "string" ? opinion.plain_text : "");
-              opinionText = opinionText.replace(/<script[\\s\\S]*?<\\/script>/gi, " ").replace(/<style[\\s\\S]*?<\\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, "\\\"").replace(/&#39;/g, "'").replace(/\\s+/g, " ").trim();
+              opinionText = opinionText.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
               if (opinionText) opinionTexts.push({ opinionId: opinion.id, opinionType: opinion.type || "", author: opinion.author || "", text: opinionText.slice(0, 14000), truncated: opinionText.length > 14000 });
             }
             records.push({ caseName: clusterData.case_name || cluster.case_name || "", citation: citation.citation || "", courtListenerDateField: clusterData.date_filed || "", recordUrl: clusterData.absolute_url ? "https://www.courtlistener.com" + clusterData.absolute_url : "", retrievalStatus: opinionTexts.length ? "opinion_text_retrieved" : "no_opinion_text_available", opinionTexts });
