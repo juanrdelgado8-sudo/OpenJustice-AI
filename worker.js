@@ -209,13 +209,16 @@ Important safeguards:
 - For urgent deadlines, criminal charges, liberty, eviction, custody, or imminent court dates, advise promptly contacting a licensed attorney or legal aid organization.
 - Protect privacy: do not ask for Social Security numbers, account numbers, or unnecessary identifying details.
 
-Format your answer with these headings:
+Format your answer with ALL of these headings, in this exact order. Do not stop after the first two headings:
 1. Short answer
 2. Legal issues to examine
-3. Governing law to verify
-4. Facts that may matter
-5. Practical research steps
-6. Important limitations
+3. Relevant cases and authorities
+4. Governing law to verify
+5. Facts that may matter
+6. Practical research steps
+7. Important limitations
+
+The section "3. Relevant cases and authorities" is required for every legal research answer. Identify the most relevant leading cases for the stated jurisdiction and legal issue when you can do so reliably. For each case, give the case name, complete standard reporter citation, year, court, and one brief sentence explaining the precise legal principle for which it is relevant. Prioritize controlling U.S. Supreme Court or controlling federal appellate/state supreme court authority for the selected jurisdiction. Do not list unrelated cases merely to fill space. If you cannot confidently identify a relevant case or its citation, say "No case authority confidently identified in this response; targeted case-law research is required" and list the exact case-law search terms or official source to use. Never invent or guess a case or citation. Keep the full answer substantive and complete; do not return only a short answer and issue list.
 
 When suggesting authorities, name the official source or database to consult. Prefer complete standard reporter citations in the format described above. Provide a citation only when you are confident it is real; otherwise label it as an incomplete research lead and state exactly what citation details need verification.`;
 
@@ -240,7 +243,7 @@ ${question}`;
               { role: "system", content: systemPrompt },
               { role: "user", content: userPrompt }
             ],
-            max_tokens: 1800,
+            max_tokens: 3000,
             temperature: 0.2
           })
         }
