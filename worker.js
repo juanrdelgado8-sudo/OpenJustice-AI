@@ -161,6 +161,59 @@ export default {
       }
     }
 
+    if (url.pathname === "/retrieve-opinions" && request.method === "POST") {
+      if (!env.COURTLISTENER_API_TOKEN) {
+        return json({ error: "CourtListener is not configured.", status: "citation_provider_not_configured" }, 503);
+      }
+      let body;
+      try { body = await request.json(); } catch { return json({ error: "Request body must be valid JSON." }, 400); }
+      const sourceText = typeof body.text === "string" ? body.text.trim() : "";
+      if (!sourceText) return json({ error: "Provide a research answer containing case citations." }, 400);
+      if (sourceText.length > 60000) return json({ error: "Please limit the answer to 60,000 characters." }, 413);
+      try {
+        const lookup = await fetch("https://www.courtlistener.com/api/rest/v4/citation-lookup/", {
+          method: "POST",
+          headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN, "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ text: sourceText })
+        });
+        const lookupData = await lookup.json();
+        if (!lookup.ok || !Array.isArray(lookupData)) return json({ error: "CourtListener citation lookup failed.", providerStatus: lookup.status }, 502);
+        const found = [];
+        for (const citation of lookupData.slice(0, 6)) {
+          const clusters = Array.isArray(citation.clusters) ? citation.clusters : [];
+          const records = [];
+          for (const cluster of clusters.slice(0, 2)) {
+            if (!cluster.id) continue;
+            const clusterResponse = await fetch("https://www.courtlistener.com/api/rest/v4/clusters/" + cluster.id + "/?fields=id,case_name,date_filed,sub_opinions,absolute_url,citations", {
+              headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN }
+            });
+            if (!clusterResponse.ok) { records.push({ caseName: cluster.case_name || "", retrievalStatus: "case_record_unavailable", opinionTexts: [] }); continue; }
+            const clusterData = await clusterResponse.json();
+            const opinionLinks = Array.isArray(clusterData.sub_opinions) ? clusterData.sub_opinions : [];
+            const opinionTexts = [];
+            for (const link of opinionLinks.slice(0, 3)) {
+              const opinionUrl = typeof link === "string" ? link : (link && link.resource_uri ? link.resource_uri : "");
+              if (!opinionUrl) continue;
+              const absoluteOpinionUrl = opinionUrl.startsWith("http") ? opinionUrl : "https://www.courtlistener.com" + opinionUrl;
+              const opinionResponse = await fetch(absoluteOpinionUrl + (absoluteOpinionUrl.includes("?") ? "&" : "?") + "fields=id,type,author,html_with_citations,plain_text", {
+                headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN }
+              });
+              if (!opinionResponse.ok) continue;
+              const opinion = await opinionResponse.json();
+              let opinionText = typeof opinion.plain_text === "string" && opinion.plain_text.trim() ? opinion.plain_text : (typeof opinion.html_with_citations === "string" ? opinion.html_with_citations : "");
+              opinionText = opinionText.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+              if (opinionText) opinionTexts.push({ opinionId: opinion.id, opinionType: opinion.type || "", author: opinion.author || "", text: opinionText.slice(0, 14000), truncated: opinionText.length > 14000 });
+            }
+            records.push({ caseName: clusterData.case_name || cluster.case_name || "", citation: citation.citation || "", courtListenerDateField: clusterData.date_filed || "", recordUrl: clusterData.absolute_url ? "https://www.courtlistener.com" + clusterData.absolute_url : "", retrievalStatus: opinionTexts.length ? "opinion_text_retrieved" : "no_opinion_text_available", opinionTexts });
+          }
+          found.push({ citation: citation.citation || "", lookupStatus: citation.status, matches: records });
+        }
+        return json({ success: true, source: "CourtListener citation lookup, cluster, and opinion APIs", checkedAt: new Date().toISOString(), cases: found, note: "Retrieved opinion text is source material only. This endpoint does not determine whether a holding supports a proposition or whether the case remains good law. Database date fields are not confirmed decision dates." });
+      } catch (error) {
+        return json({ error: "Unable to retrieve court opinion text.", detail: error && error.message ? error.message : "Unknown network error." }, 502);
+      }
+    }
+
     if (url.pathname !== "/research" || request.method !== "POST") {
       return json({ error: "Endpoint not found." }, 404);
     }
