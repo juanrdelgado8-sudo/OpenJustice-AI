@@ -16,7 +16,7 @@ select,input,textarea{box-sizing:border-box;width:100%;padding:13px;border-radiu
 textarea{min-height:110px}
 button{background:#1684d6;color:white;border:0;padding:14px 20px;border-radius:8px;font-size:16px;font-weight:bold;width:100%;margin-top:18px;cursor:pointer;touch-action:manipulation}button:active{background:#0b5fa5;transform:scale(.99)}button:focus-visible{outline:3px solid #80c7ff;outline-offset:3px}
 a{color:#80c7ff}
-.result{padding:14px;background:#263950;border-radius:8px;margin:12px 0}
+.result{padding:14px;background:#263950;border-radius:8px;margin:12px 0}.answer{white-space:pre-wrap;line-height:1.6}
 .small{font-size:13px;color:#bdc9d8;line-height:1.5}
 footer{text-align:center;padding:24px;color:#bdc9d8}
 </style>
@@ -147,24 +147,19 @@ async function research(){
 
     const data = await response.json();
 
-    if (response.status === 503 && data.status === "provider_not_configured") {
-      output.innerHTML =
-        "<p><strong>Cloudflare connection successful.</strong></p>" +
-        "<p>The research service received your question, but its AI provider has not been configured yet.</p>";
-      return;
-    }
-
     if (!response.ok) {
-      throw new Error(data.message || data.error || ("Request failed (" + response.status + ")."));
+      const detail = data.detail ? " " + data.detail : "";
+      throw new Error((data.error || data.message || ("Request failed (" + response.status + ").")) + detail);
     }
 
     output.innerHTML =
-      "<p><strong>Research request received.</strong></p>" +
+      "<p><strong>AI research response</strong></p>" +
       "<p><strong>Type of case:</strong> " + escapeHTML(caseType) + "</p>" +
       "<p><strong>Jurisdiction:</strong> " + escapeHTML(jurisdiction) + "</p>" +
       "<p><strong>Area of law:</strong> " + escapeHTML(area) + "</p>" +
       "<p><strong>Question:</strong> " + escapeHTML(question) + "</p>" +
-      "<p class=\"small\">A request was received. Verify all legal authorities against current official sources.</p>";
+      "<div class=\"result answer\">" + escapeHTML(data.response || "No response was returned.") + "</div>" +
+      "<p class=\"small\">" + escapeHTML(data.disclaimer || "AI-generated legal information is not legal advice. Verify all authorities against current official sources.") + "</p>";
   } catch (error) {
     output.innerHTML =
       "<p><strong>Connection error:</strong> " + escapeHTML(error.message) + "</p>" +
