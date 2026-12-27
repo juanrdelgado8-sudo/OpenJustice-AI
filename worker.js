@@ -137,7 +137,7 @@ export default {
                 caseName: result.caseName || result.case_name || "",
                 citations: Array.isArray(result.citation) ? result.citation : [],
                 court: result.court || result.court_id || "",
-                dateFiled: result.dateFiled || result.date_filed || "",
+                recordDate: result.dateFiled || result.date_filed || "",
                 url: result.absolute_url || (result.cluster_id
                   ? "https://www.courtlistener.com/?type=o&q=" + encodeURIComponent('caseName:"' + lead.name + '"')
                   : "")
