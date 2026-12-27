@@ -111,49 +111,61 @@ footer{text-align:center;padding:24px;color:#bdc9d8}
 <footer>OpenJustice AI | Legal Information & Research</footer>
 
 <script>
-function research(){
-const jurisdiction=document.getElementById("jurisdiction").value;
-const area=document.getElementById("area").value;
-const question=document.getElementById("question").value.trim();
-const caseType = document.getElementById("caseType").value;
-if(!question){
-alert("Please enter a research question.");
-return;
-}
+const OPENJUSTICE_API_URL = "https://mute-bar-2198openjustice-api.juanrdelgado8.workers.dev";
 
-const output=document.getElementById("output");
-const q=encodeURIComponent(question);
-const subject=encodeURIComponent(area);
-const state=encodeURIComponent(jurisdiction);
+async function research(){
+  const jurisdiction = document.getElementById("jurisdiction").value;
+  const area = document.getElementById("area").value;
+  const question = document.getElementById("question").value.trim();
+  const caseType = document.getElementById("caseType").value;
 
-let links="";
+  if (!question) {
+    alert("Please enter a research question.");
+    return;
+  }
 
-if(jurisdiction==="Federal United States"){
-links=`
-<div class="result"><a target="_blank" href="https://www.google.com/search?q=site%3Auscode.house.gov+${q}">Search the U.S. Code</a></div>
-<div class="result"><a target="_blank" href="https://www.google.com/search?q=site%3Acongress.gov+${q}">Search Congress.gov</a></div>
-<div class="result"><a target="_blank" href="https://www.google.com/search?q=site%3Asupremecourt.gov+${q}">Search Supreme Court materials</a></div>
-`;
-}else{
-links=`
-<div class="result"><a target="_blank" href="https://www.google.com/search?q=${state}+official+legislature+${q}">Find official state statutes and legislation</a></div>
-<div class="result"><a target="_blank" href="https://www.google.com/search?q=${state}+official+court+opinions+${q}">Find state court opinions</a></div>
-<div class="result"><a target="_blank" href="https://www.google.com/search?q=${state}+official+court+rules+${q}">Find state court rules</a></div>
-`;
-}
+  const output = document.getElementById("output");
+  const results = document.getElementById("results");
+  output.innerHTML = "<p>Connecting to OpenJustice AI...</p>";
+  results.hidden = false;
 
-output.innerHTML=`
-`<p><strong>Type of Case:</strong> ${escapeHTML(caseType)}</p>
+  try {
+    const response = await fetch(OPENJUSTICE_API_URL + "/research", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        jurisdiction: jurisdiction,
+        area: area,
+        caseType: caseType,
+        question: question
+      })
+    });
 
-<p><strong>Jurisdiction:</strong> ${jurisdiction}</p>
-<p><strong>Subject:</strong> ${area}</p>
-<p><strong>Question:</strong> ${escapeHTML(question)}</p>
-<h3>Research links</h3>
-${links}
-<p class="small">These are research starting points, not verified legal conclusions. Confirm that each source is official, current, and applicable to your matter.</p>
-`;
+    const data = await response.json();
 
-document.getElementById("results").hidden=false;
+    if (response.status === 503 && data.status === "provider_not_configured") {
+      output.innerHTML =
+        "<p><strong>Cloudflare connection successful.</strong></p>" +
+        "<p>The research service received your question, but its AI provider has not been configured yet.</p>";
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error(data.message || data.error || ("Request failed (" + response.status + ")."));
+    }
+
+    output.innerHTML =
+      "<p><strong>Research request received.</strong></p>" +
+      "<p><strong>Type of case:</strong> " + escapeHTML(caseType) + "</p>" +
+      "<p><strong>Jurisdiction:</strong> " + escapeHTML(jurisdiction) + "</p>" +
+      "<p><strong>Area of law:</strong> " + escapeHTML(area) + "</p>" +
+      "<p><strong>Question:</strong> " + escapeHTML(question) + "</p>" +
+      "<p class=\"small\">A request was received. Verify all legal authorities against current official sources.</p>";
+  } catch (error) {
+    output.innerHTML =
+      "<p><strong>Connection error:</strong> " + escapeHTML(error.message) + "</p>" +
+      "<p class=\"small\">The research request could not be completed. Please try again later.</p>";
+  }
 }
 
 function escapeHTML(value){
