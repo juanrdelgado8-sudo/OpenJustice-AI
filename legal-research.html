@@ -132,7 +132,11 @@ async function research(){
   try {
     const response = await fetch(OPENJUSTICE_API_URL + "/research", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      mode: "cors",
+      cache: "no-store",
+      // text/plain keeps this a simple cross-origin request and avoids
+      // a browser OPTIONS preflight. The Worker still parses the JSON body.
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
       body: JSON.stringify({
         jurisdiction: jurisdiction,
         area: area,
