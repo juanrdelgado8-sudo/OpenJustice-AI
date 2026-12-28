@@ -354,7 +354,8 @@ ${question}`;
               { role: "system", content: systemPrompt },
               { role: "user", content: userPrompt }
             ],
-            max_tokens: 3000,
+            max_completion_tokens: 5000,
+            chat_template_kwargs: { enable_thinking: false },
             temperature: 0.2
           })
         }
