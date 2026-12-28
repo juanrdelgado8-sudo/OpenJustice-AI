@@ -179,11 +179,21 @@ export default {
         const lookupData = await lookup.json();
         if (!lookup.ok || !Array.isArray(lookupData)) return json({ error: "CourtListener citation lookup failed.", providerStatus: lookup.status }, 502);
         const found = [];
+        // Citation lookup can return the same reporter citation more than once
+        // when it appears repeatedly in the answer. Keep one result per exact
+        // normalized citation so the retrieval panel does not duplicate a case.
+        const seenCitations = new Set();
+        const uniqueLookupData = lookupData.filter(item => {
+          const key = String(item.citation || "").toLowerCase().replace(/\\s+/g, " ").trim();
+          if (!key || seenCitations.has(key)) return false;
+          seenCitations.add(key);
+          return true;
+        });
         // CourtListener may return 429 with Retry-After. Wait and retry only once
         // per retrieval request, and only for short delays, to avoid hanging the UI.
         let courtListenerRateLimitRetryUsed = false;
         const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-        for (const citation of lookupData.slice(0, 6)) {
+        for (const citation of uniqueLookupData.slice(0, 6)) {
           const clusters = Array.isArray(citation.clusters) ? citation.clusters : [];
           const records = [];
           for (const cluster of clusters.slice(0, 2)) {
