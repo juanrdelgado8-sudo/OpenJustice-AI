@@ -2,6 +2,32 @@ const ACCOUNT_ID = "cb767e22c798a13494a7e9b76f721e9e";
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 const ALLOWED_ORIGIN = "*";
 
+const COURTLISTENER_COOLDOWN_KEY = new Request("https://openjustice-internal.invalid/courtlistener-cooldown");
+
+function retryAfterSeconds(value) {
+  if (!value) return 3600;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds > 0) return Math.min(86400, Math.ceil(seconds));
+  const dateSeconds = Math.ceil((Date.parse(value) - Date.now()) / 1000);
+  return Number.isFinite(dateSeconds) && dateSeconds > 0 ? Math.min(86400, dateSeconds) : 3600;
+}
+
+async function getCourtListenerCooldown() {
+  const cached = await caches.default.match(COURTLISTENER_COOLDOWN_KEY);
+  return cached ? await cached.json() : null;
+}
+
+async function saveCourtListenerCooldown(payload, retryAfter) {
+  const ttl = retryAfterSeconds(retryAfter);
+  const response = new Response(JSON.stringify(payload), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=" + ttl
+    }
+  });
+  await caches.default.put(COURTLISTENER_COOLDOWN_KEY, response);
+}
+
 function json(data, status = 200) {
   return new Response(JSON.stringify({ ...data, workerBuild: "oj-opinion-diag-20261227-a" }), {
     status,
@@ -162,6 +188,14 @@ export default {
     }
 
     if (url.pathname === "/retrieve-opinions" && request.method === "POST") {
+      const activeCooldown = await getCourtListenerCooldown();
+      if (activeCooldown) {
+        return json({
+          ...activeCooldown,
+          cooldownActive: true,
+          error: "CourtListener is temporarily rate-limited. Please wait before trying again."
+        }, 429);
+      }
       if (!env.COURTLISTENER_API_TOKEN) {
         return json({ error: "CourtListener is not configured.", status: "citation_provider_not_configured" }, 503);
       }
@@ -181,13 +215,21 @@ export default {
         let lookupData;
         try { lookupData = JSON.parse(lookupBody); } catch { lookupData = null; }
         if (!lookup.ok || !Array.isArray(lookupData)) {
-          return json({
-            error: "CourtListener citation lookup failed.",
+          const providerRetryAfter = lookup.headers.get("Retry-After") || null;
+          const failure = {
+            error: lookup.status === 429
+              ? "CourtListener is temporarily rate-limited. Please wait before trying again."
+              : "CourtListener citation lookup failed.",
             providerStatus: lookup.status,
-            providerRetryAfter: lookup.headers.get("Retry-After") || null,
+            providerRetryAfter,
             providerResponseDetail: lookupBody.slice(0, 700) || "CourtListener returned an empty response.",
             providerContentType: lookup.headers.get("Content-Type") || null
-          }, 502);
+          };
+          if (lookup.status === 429) {
+            await saveCourtListenerCooldown(failure, providerRetryAfter);
+            return json({ ...failure, cooldownActive: true }, 429);
+          }
+          return json(failure, 502);
         }
         const found = [];
         // Citation lookup can return the same reporter citation more than once
