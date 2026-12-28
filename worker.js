@@ -179,14 +179,30 @@ export default {
         const lookupData = await lookup.json();
         if (!lookup.ok || !Array.isArray(lookupData)) return json({ error: "CourtListener citation lookup failed.", providerStatus: lookup.status }, 502);
         const found = [];
+        // CourtListener may return 429 with Retry-After. Wait and retry only once
+        // per retrieval request, and only for short delays, to avoid hanging the UI.
+        let courtListenerRateLimitRetryUsed = false;
+        const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
         for (const citation of lookupData.slice(0, 6)) {
           const clusters = Array.isArray(citation.clusters) ? citation.clusters : [];
           const records = [];
           for (const cluster of clusters.slice(0, 2)) {
             if (!cluster.id) continue;
-            const clusterResponse = await fetch("https://www.courtlistener.com/api/rest/v4/clusters/" + cluster.id + "/?fields=id,case_name,date_filed,sub_opinions,absolute_url,citations", {
-              headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN }
-            });
+            const clusterUrl = "https://www.courtlistener.com/api/rest/v4/clusters/" + cluster.id + "/?fields=id,case_name,date_filed,sub_opinions,absolute_url,citations";
+            const clusterHeaders = { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN };
+            let clusterResponse = await fetch(clusterUrl, { headers: clusterHeaders });
+            let clusterRetryAttempts = 0;
+            let clusterRetryAfter = clusterResponse.headers.get("Retry-After") || null;
+            if (clusterResponse.status === 429 && !courtListenerRateLimitRetryUsed && clusterRetryAfter) {
+              const retrySeconds = Number(clusterRetryAfter);
+              if (Number.isFinite(retrySeconds) && retrySeconds >= 0 && retrySeconds <= 60) {
+                courtListenerRateLimitRetryUsed = true;
+                clusterRetryAttempts = 1;
+                await wait(retrySeconds * 1000);
+                clusterResponse = await fetch(clusterUrl, { headers: clusterHeaders });
+                clusterRetryAfter = clusterResponse.headers.get("Retry-After") || clusterRetryAfter;
+              }
+            }
             if (!clusterResponse.ok) {
               const clusterErrorBody = (await clusterResponse.text().catch(() => "")).slice(0, 500);
               records.push({
@@ -196,7 +212,8 @@ export default {
                 diagnostics: {
                   clusterId: String(cluster.id),
                   clusterHttpStatus: clusterResponse.status,
-                  clusterRetryAfter: clusterResponse.headers.get("Retry-After") || null,
+                  clusterRetryAfter,
+                  clusterRetryAttempts,
                   clusterErrorBody,
                   linkedOpinionCount: 0,
                   opinionsListHttpStatus: null,
@@ -213,7 +230,7 @@ export default {
             // query. Some records expose one route more reliably than the other.
             let opinionLinks = Array.isArray(clusterData.sub_opinions) ? clusterData.sub_opinions.slice() : [];
             const clusterId = String(clusterData.id || cluster.id);
-            const retrievalDiagnostics = { clusterId, clusterHttpStatus: clusterResponse.status, linkedOpinionCount: opinionLinks.length, opinionsListHttpStatus: null, listedOpinionCount: 0, attemptedOpinionCount: 0, opinionFetches: [] };
+            const retrievalDiagnostics = { clusterId, clusterHttpStatus: clusterResponse.status, clusterRetryAfter, clusterRetryAttempts, linkedOpinionCount: opinionLinks.length, opinionsListHttpStatus: null, listedOpinionCount: 0, attemptedOpinionCount: 0, opinionFetches: [] };
             const opinionFields = "id,type,author,html_with_citations,plain_text,html,html_lawbox,html_columbia,xml_harvard";
             const listUrl = "https://www.courtlistener.com/api/rest/v4/opinions/?" +
               new URLSearchParams({ cluster: clusterId, fields: opinionFields, page_size: "20" });
