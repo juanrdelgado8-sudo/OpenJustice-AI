@@ -16,6 +16,7 @@ select,input,textarea{box-sizing:border-box;width:100%;padding:13px;border-radiu
 textarea{min-height:110px}
 button{background:#1684d6;color:white;border:0;padding:14px 20px;border-radius:8px;font-size:16px;font-weight:bold;width:100%;margin-top:18px;cursor:pointer;touch-action:manipulation}button:active{background:#0b5fa5;transform:scale(.99)}button:focus-visible{outline:3px solid #80c7ff;outline-offset:3px}
 a{color:#80c7ff}
+.case-picker{display:grid;gap:8px;margin:12px 0}.case-select{width:100%;margin:0;text-align:left;background:#203f60;color:#80c7ff;border:1px solid #4779a5;padding:13px;border-radius:8px}.case-select:disabled{opacity:.55}
 .result{padding:14px;background:#263950;border-radius:8px;margin:12px 0}.answer{white-space:pre-wrap;line-height:1.6}
 .small{font-size:13px;color:#bdc9d8;line-height:1.5}
 footer{text-align:center;padding:24px;color:#bdc9d8}
@@ -240,98 +241,147 @@ async function verifyCitations(){
 }
 
 
+function extractCaseCitationPairs(sourceText){
+  const casePattern = /\b([A-Z][A-Za-z’'.&-]*(?:\s+[A-Z][A-Za-z’'.&-]*){0,5}\s+v\.\s+[A-Z][A-Za-z’'.&-]*(?:\s+[A-Z][A-Za-z’'.&-]*){0,6})/g;
+  const reporterPattern = /\b\d{1,4}\s+[A-Z][A-Za-z.]*(?:\s+[A-Z][A-Za-z.]*)?\s+\d{1,5}(?:,\s*\d{1,5})?\s+\(\d{4}\)/;
+  const pairs = [];
+  const seen = new Set();
+  let match;
+  while ((match = casePattern.exec(sourceText)) !== null && pairs.length < 12) {
+    const caseName = match[1].trim();
+    const followingText = sourceText.slice(match.index + match[0].length, match.index + match[0].length + 240);
+    const citationMatch = followingText.match(reporterPattern);
+    if (!citationMatch) continue;
+    const citation = citationMatch[0].replace(/\s+/g, " ").trim();
+    const key = citation.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    pairs.push({ caseName, citation });
+  }
+  return pairs;
+}
+
+function renderOpinionMaterials(data){
+  const cases = Array.isArray(data.cases) ? data.cases : [];
+  if (!cases.length) return "<p class='small'>No matching case record was returned for this citation.</p>";
+  return cases.map(item => {
+    const matches = (item.matches || []).map(match => {
+      const opinions = (match.opinionTexts || []).map(opinion =>
+        "<div class='result'><p><strong>Opinion text retrieved</strong>" +
+        (opinion.opinionType ? " — " + escapeHTML(opinion.opinionType) : "") +
+        (opinion.author ? " — " + escapeHTML(String(opinion.author)) : "") +
+        "</p><p class='small'>" + escapeHTML((opinion.text || "").slice(0, 2600)) +
+        ((opinion.text || "").length > 2600 ? " … [excerpt shortened for display]" : "") +
+        "</p></div>"
+      ).join("");
+      return "<div class='result'><strong>" + escapeHTML(match.caseName || "Case name unavailable") +
+        "</strong><p class='small'>" + escapeHTML(match.citation || item.citation || "") +
+        (match.courtListenerDateField ? " — CourtListener date field: " + escapeHTML(match.courtListenerDateField) : "") +
+        (match.recordUrl ? " — <a href='" + escapeHTML(match.recordUrl) + "' target='_blank' rel='noopener'>Open case record</a>" : "") +
+        "</p><p class='small'>" + (match.retrievalStatus === "opinion_text_retrieved" ? "Opinion text retrieved." : "No opinion text was available for this record.") +
+        "</p>" +
+        (match.diagnostics ? "<details class='small'><summary>Retrieval diagnostics</summary><p>Cluster ID: " + escapeHTML(String(match.diagnostics.clusterId ?? "not returned")) +
+          "<br>Cluster HTTP status: " + escapeHTML(String(match.diagnostics.clusterHttpStatus ?? "not returned")) +
+          (match.diagnostics.clusterRetryAfter ? "<br>Cluster Retry-After: " + escapeHTML(String(match.diagnostics.clusterRetryAfter)) : "") +
+          (match.diagnostics.clusterErrorBody ? "<br>Cluster response detail: " + escapeHTML(String(match.diagnostics.clusterErrorBody)) : "") +
+          "<br>Linked opinions: " + escapeHTML(String(match.diagnostics.linkedOpinionCount ?? "not returned")) +
+          (match.diagnostics.opinionsListSkipped ? "<br>Opinions-list request: skipped (cluster already supplied opinion links)" : "<br>Opinions-list HTTP status: " + escapeHTML(String(match.diagnostics.opinionsListHttpStatus ?? "not returned"))) +
+          "<br>Opinions listed: " + escapeHTML(String(match.diagnostics.listedOpinionCount ?? "not returned")) +
+          "</p>" + ((match.diagnostics.opinionFetches || []).map(fetch =>
+            "<p>Opinion ID: " + escapeHTML(String(fetch.opinionId ?? "none")) +
+            " — HTTP: " + escapeHTML(String(fetch.httpStatus ?? "not returned")) +
+            (fetch.errorBody ? " — response detail: " + escapeHTML(String(fetch.errorBody)) : "") +
+            " — field: " + escapeHTML(String(fetch.textField ?? "none")) +
+            " — text length: " + escapeHTML(String(fetch.textLength ?? 0)) +
+            " — has text: " + escapeHTML(String(fetch.hasText ?? false)) + "</p>"
+          ).join("")) + "</details>" : "") + opinions + "</div>";
+    }).join("");
+    return "<h4>" + escapeHTML(item.citation || "Citation") + "</h4>" +
+      (matches || "<p class='small'>No matching case record was returned.</p>");
+  }).join("") +
+  "<p class='small'>" + escapeHTML(data.note || "Retrieved text is source material, not a legal holding verification.") +
+  "</p>";
+}
+
 async function retrieveOpinions(){
   const answer = document.getElementById("researchAnswer");
   const panel = document.getElementById("citationResults");
   if (!answer || !panel) return;
-  panel.innerHTML = "<p class='small'>Retrieving available opinion text from CourtListener...<br>Page build: oj-page-diag-20261227-a</p>";
-  const controller = new AbortController();
-  const retrievalTimeout = setTimeout(() => controller.abort(), 50000);
-  try {
-    const response = await fetch(OPENJUSTICE_API_URL + "/retrieve-opinions", {
-      method: "POST",
-      mode: "cors",
-      cache: "no-store",
-      headers: { "Content-Type": "text/plain;charset=UTF-8" },
-      body: JSON.stringify({ text: answer.innerText }),
-      signal: controller.signal
-    });
-    const rawResponse = await response.text();
-    let data = {};
-    try { data = JSON.parse(rawResponse); }
-    catch (parseError) {
-      throw new Error("Page build oj-page-diag-20261227-a received HTTP " + response.status +
-        " but the Worker response was not JSON. Response begins: " + rawResponse.slice(0, 500));
-    }
-    if (!response.ok) {
-      const details = [
-        "HTTP response: " + response.status,
-        "Page build: oj-page-diag-20261227-a",
-        "Worker build: " + (data.workerBuild || "not returned"),
-        data.providerStatus ? "CourtListener HTTP: " + data.providerStatus : "",
-        data.providerRetryAfter ? "Retry-After: " + data.providerRetryAfter : "",
-        data.providerContentType ? "Content type: " + data.providerContentType : "",
-        data.providerResponseDetail ? "CourtListener response: " + data.providerResponseDetail : "",
-        data.detail ? "Worker detail: " + data.detail : ""
-      ].filter(Boolean).join(" | ");
-      throw new Error((data.error || "Opinion retrieval failed.") + " — " + details);
-    }
-    const cases = Array.isArray(data.cases) ? data.cases : [];
-    if (!cases.length) {
-      panel.innerHTML = "<p class='small'>No standard case citations were found for opinion retrieval.</p>";
+  const pairs = extractCaseCitationPairs(answer.innerText);
+  if (!pairs.length) {
+    panel.innerHTML = "<p class='small'>No case name paired with a complete reporter citation could be identified in the answer. No CourtListener request was made.</p>";
+    return;
+  }
+
+  panel.innerHTML = "<h3>Full opinions by case</h3>" +
+    "<p class='small'>Choose a case name to retrieve only that case's citation record and available opinion text. No CourtListener lookup is made until you select a case.</p>" +
+    "<div class='case-picker'>" +
+    pairs.map((item, index) =>
+      "<button type='button' class='case-select' data-case-index='" + index + "'>" +
+      escapeHTML(item.caseName) + " — " + escapeHTML(item.citation) + "</button>"
+    ).join("") +
+    "</div><div id='selectedCaseOpinion' aria-live='polite'></div>";
+
+  const picker = panel.querySelector(".case-picker");
+  const resultPanel = panel.querySelector("#selectedCaseOpinion");
+  const cachedResults = new Map();
+  let requestInProgress = false;
+
+  picker.addEventListener("click", async event => {
+    const button = event.target.closest("[data-case-index]");
+    if (!button || requestInProgress) return;
+    const selected = pairs[Number(button.getAttribute("data-case-index"))];
+    if (!selected) return;
+
+    if (cachedResults.has(selected.citation)) {
+      resultPanel.innerHTML = "<h4>" + escapeHTML(selected.caseName) + "</h4>" + cachedResults.get(selected.citation);
       return;
     }
-    panel.innerHTML = "<h3>Retrieved court opinion materials</h3>" +
-      cases.map(item => {
-        const matches = (item.matches || []).map(match => {
-          const opinions = (match.opinionTexts || []).map(opinion =>
-            "<div class='result'><p><strong>Opinion text retrieved</strong>" +
-            (opinion.opinionType ? " — " + escapeHTML(opinion.opinionType) : "") +
-            (opinion.author ? " — " + escapeHTML(String(opinion.author)) : "") +
-            "</p><p class='small'>" + escapeHTML((opinion.text || "").slice(0, 2600)) +
-            ((opinion.text || "").length > 2600 ? " … [excerpt shortened for display]" : "") +
-            "</p></div>"
-          ).join("");
-          return "<div class='result'><strong>" + escapeHTML(match.caseName || "Case name unavailable") +
-            "</strong><p class='small'>" + escapeHTML(match.citation || item.citation || "") +
-            (match.courtListenerDateField ? " — CourtListener date field: " + escapeHTML(match.courtListenerDateField) : "") +
-            (match.recordUrl ? " — <a href='" + escapeHTML(match.recordUrl) + "' target='_blank' rel='noopener'>Open case record</a>" : "") +
-            "</p><p class='small'>" + (match.retrievalStatus === "opinion_text_retrieved" ? "Opinion text retrieved." : "No opinion text was available for this record.") +
-            "</p>" +
-            (match.diagnostics ? "<details class='small'><summary>Retrieval diagnostics</summary><p>Cluster ID: " + escapeHTML(String(match.diagnostics.clusterId ?? "not returned")) +
-              "<br>Cluster HTTP status: " + escapeHTML(String(match.diagnostics.clusterHttpStatus ?? "not returned")) +
-              (match.diagnostics.clusterRetryAfter ? "<br>Cluster Retry-After: " + escapeHTML(String(match.diagnostics.clusterRetryAfter)) : "") +
-              (match.diagnostics.clusterRetryAttempts ? "<br>Cluster retry attempts: " + escapeHTML(String(match.diagnostics.clusterRetryAttempts)) : "") +
-              (match.diagnostics.clusterErrorBody ? "<br>Cluster response detail: " + escapeHTML(String(match.diagnostics.clusterErrorBody)) : "") +
-              "<br>Linked opinions: " + escapeHTML(String(match.diagnostics.linkedOpinionCount ?? "not returned")) +
-              (match.diagnostics.opinionsListSkipped ? "<br>Opinions-list request: skipped (cluster already supplied opinion links)" : "<br>Opinions-list HTTP status: " + escapeHTML(String(match.diagnostics.opinionsListHttpStatus ?? "not returned"))) +
-              (match.diagnostics.opinionsListRetryAfter ? "<br>Opinions-list Retry-After: " + escapeHTML(String(match.diagnostics.opinionsListRetryAfter)) : "") +
-              (match.diagnostics.opinionsListErrorBody ? "<br>Opinions-list response detail: " + escapeHTML(String(match.diagnostics.opinionsListErrorBody)) : "") +
-              "<br>Opinions listed: " + escapeHTML(String(match.diagnostics.listedOpinionCount ?? "not returned")) +
-              "</p>" + ((match.diagnostics.opinionFetches || []).map(fetch => "<p>Opinion ID: " + escapeHTML(String(fetch.opinionId ?? "none")) +
-                " — HTTP: " + escapeHTML(String(fetch.httpStatus ?? "not returned")) +
-                (fetch.opinionRetryAfter ? " — Retry-After: " + escapeHTML(String(fetch.opinionRetryAfter)) : "") +
-                (fetch.opinionRetryAttempts ? " — retry attempts: " + escapeHTML(String(fetch.opinionRetryAttempts)) : "") +
-                (fetch.errorBody ? " — response detail: " + escapeHTML(String(fetch.errorBody)) : "") +
-                " — field: " + escapeHTML(String(fetch.textField ?? "none")) +
-                " — text length: " + escapeHTML(String(fetch.textLength ?? 0)) +
-                " — has text: " + escapeHTML(String(fetch.hasText ?? false)) + "</p>").join("")) +
-              "</details>" : "") +
-            opinions + "</div>";
-        }).join("");
-        return "<h4>" + escapeHTML(item.citation || "Citation") + "</h4>" +
-          (matches || "<p class='small'>No matching case record was returned.</p>");
-      }).join("") +
-      "<p class='small'>" + escapeHTML(data.note || "Retrieved text is source material, not a legal holding verification.") +
-      " The next stage will compare the AI's specific legal propositions against the retrieved opinion text.</p>";
-  } catch (error) {
-    const message = error && error.name === "AbortError"
-      ? "Opinion retrieval stopped after 50 seconds. The request did not finish in time; please try again later."
-      : (error && error.message ? error.message : "Unknown connection error.");
-    panel.innerHTML = "<p class='small'>Opinion retrieval unavailable: " + escapeHTML(message) + "</p>";
-  } finally {
-    clearTimeout(retrievalTimeout);
-  }
+
+    requestInProgress = true;
+    picker.querySelectorAll("button").forEach(item => item.disabled = true);
+    resultPanel.innerHTML = "<p class='small'>Retrieving only " + escapeHTML(selected.caseName) + "...</p>";
+
+    const controller = new AbortController();
+    const retrievalTimeout = setTimeout(() => controller.abort(), 30000);
+    try {
+      const response = await fetch(OPENJUSTICE_API_URL + "/retrieve-opinions", {
+        method: "POST",
+        mode: "cors",
+        cache: "no-store",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify({ text: selected.citation }),
+        signal: controller.signal
+      });
+      const rawResponse = await response.text();
+      let data = {};
+      try { data = JSON.parse(rawResponse); }
+      catch {
+        throw new Error("The Worker returned a response that was not valid JSON (HTTP " + response.status + ").");
+      }
+      if (!response.ok) {
+        const details = [
+          "HTTP " + response.status,
+          data.providerStatus ? "CourtListener HTTP " + data.providerStatus : "",
+          data.providerRetryAfter ? "Retry-After: " + data.providerRetryAfter : "",
+          data.providerResponseDetail || ""
+        ].filter(Boolean).join(" — ");
+        throw new Error((data.error || "Opinion retrieval failed.") + " — " + details);
+      }
+      const rendered = renderOpinionMaterials(data);
+      cachedResults.set(selected.citation, rendered);
+      resultPanel.innerHTML = "<h4>" + escapeHTML(selected.caseName) + "</h4>" + rendered;
+    } catch (error) {
+      const message = error && error.name === "AbortError"
+        ? "This single-case retrieval exceeded 30 seconds and was stopped."
+        : (error && error.message ? error.message : "Unknown connection error.");
+      resultPanel.innerHTML = "<p class='small'>Could not retrieve " + escapeHTML(selected.caseName) + ": " + escapeHTML(message) + "</p>";
+    } finally {
+      clearTimeout(retrievalTimeout);
+      requestInProgress = false;
+      picker.querySelectorAll("button").forEach(item => item.disabled = false);
+    }
+  });
 }
 
 function escapeHTML(value){
