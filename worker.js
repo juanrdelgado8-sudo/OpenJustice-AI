@@ -3,7 +3,7 @@ const MODEL = "@cf/zai-org/glm-4.7-flash";
 const ALLOWED_ORIGIN = "*";
 
 function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
+  return new Response(JSON.stringify({ ...data, workerBuild: "oj-opinion-diag-20261227-a" }), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
