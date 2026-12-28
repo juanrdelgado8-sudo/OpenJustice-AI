@@ -278,6 +278,7 @@ async function retrieveOpinions(){
             "</p><p class='small'>" + (match.retrievalStatus === "opinion_text_retrieved" ? "Opinion text retrieved." : "No opinion text was available for this record.") +
             "</p>" +
             (match.diagnostics ? "<details class='small'><summary>Retrieval diagnostics</summary><p>Cluster ID: " + escapeHTML(String(match.diagnostics.clusterId ?? "not returned")) +
+              "<br>Cluster HTTP status: " + escapeHTML(String(match.diagnostics.clusterHttpStatus ?? "not returned")) +
               "<br>Linked opinions: " + escapeHTML(String(match.diagnostics.linkedOpinionCount ?? "not returned")) +
               "<br>Opinions-list HTTP status: " + escapeHTML(String(match.diagnostics.opinionsListHttpStatus ?? "not returned")) +
               "<br>Opinions listed: " + escapeHTML(String(match.diagnostics.listedOpinionCount ?? "not returned")) +
