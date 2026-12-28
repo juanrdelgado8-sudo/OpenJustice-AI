@@ -340,6 +340,7 @@ Research question:
 ${question}`;
 
     try {
+      const aiRequestStartedAt = Date.now();
       const aiResponse = await fetch(
         `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/run/${MODEL}`,
         {
@@ -358,8 +359,11 @@ ${question}`;
           })
         }
       );
-
+      const aiFetchDurationMs = Date.now() - aiRequestStartedAt;
+      const aiJsonStartedAt = Date.now();
       const result = await aiResponse.json();
+      const aiResponseBodyDurationMs = Date.now() - aiJsonStartedAt;
+      const aiTotalDurationMs = Date.now() - aiRequestStartedAt;
 
       if (!aiResponse.ok || result.success === false) {
         const detail = Array.isArray(result.errors)
@@ -398,6 +402,12 @@ ${question}`;
         success: true,
         response: answer,
         model: MODEL,
+        timing: {
+          providerFetchMs: aiFetchDurationMs,
+          responseBodyReadMs: aiResponseBodyDurationMs,
+          totalProviderMs: aiTotalDurationMs
+        },
+        providerStatus: aiResponse.status,
         jurisdiction,
         area,
         caseType,
