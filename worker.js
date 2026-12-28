@@ -240,7 +240,7 @@ export default {
             // query. Some records expose one route more reliably than the other.
             let opinionLinks = Array.isArray(clusterData.sub_opinions) ? clusterData.sub_opinions.slice() : [];
             const clusterId = String(clusterData.id || cluster.id);
-            const retrievalDiagnostics = { clusterId, clusterHttpStatus: clusterResponse.status, clusterRetryAfter, clusterRetryAttempts, linkedOpinionCount: opinionLinks.length, opinionsListHttpStatus: null, listedOpinionCount: 0, attemptedOpinionCount: 0, opinionFetches: [] };
+            const retrievalDiagnostics = { clusterId, clusterHttpStatus: clusterResponse.status, clusterRetryAfter, clusterRetryAttempts, linkedOpinionCount: opinionLinks.length, opinionsListHttpStatus: null, opinionsListRetryAfter: null, opinionsListErrorBody: null, listedOpinionCount: 0, attemptedOpinionCount: 0, opinionFetches: [] };
             const opinionFields = "id,type,author,html_with_citations,plain_text,html,html_lawbox,html_columbia,xml_harvard";
             const listUrl = "https://www.courtlistener.com/api/rest/v4/opinions/?" +
               new URLSearchParams({ cluster: clusterId, fields: opinionFields, page_size: "20" });
@@ -248,6 +248,7 @@ export default {
               headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN }
             });
             retrievalDiagnostics.opinionsListHttpStatus = listResponse.status;
+            retrievalDiagnostics.opinionsListRetryAfter = listResponse.headers.get("Retry-After") || null;
             if (listResponse.ok) {
               const listData = await listResponse.json();
               const listedOpinions = Array.isArray(listData.results) ? listData.results : [];
@@ -260,6 +261,8 @@ export default {
                   opinionLinks.push("/api/rest/v4/opinions/" + item.id + "/");
                 }
               }
+            } else {
+              retrievalDiagnostics.opinionsListErrorBody = (await listResponse.text().catch(() => "")).slice(0, 500);
             }
             const opinionTexts = [];
             const attemptedOpinionLinks = opinionLinks.slice(0, 5);
