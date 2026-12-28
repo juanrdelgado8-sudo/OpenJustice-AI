@@ -283,12 +283,15 @@ async function retrieveOpinions(){
               (match.diagnostics.clusterRetryAttempts ? "<br>Cluster retry attempts: " + escapeHTML(String(match.diagnostics.clusterRetryAttempts)) : "") +
               (match.diagnostics.clusterErrorBody ? "<br>Cluster response detail: " + escapeHTML(String(match.diagnostics.clusterErrorBody)) : "") +
               "<br>Linked opinions: " + escapeHTML(String(match.diagnostics.linkedOpinionCount ?? "not returned")) +
-              "<br>Opinions-list HTTP status: " + escapeHTML(String(match.diagnostics.opinionsListHttpStatus ?? "not returned")) +
+              (match.diagnostics.opinionsListSkipped ? "<br>Opinions-list request: skipped (cluster already supplied opinion links)" : "<br>Opinions-list HTTP status: " + escapeHTML(String(match.diagnostics.opinionsListHttpStatus ?? "not returned"))) +
               (match.diagnostics.opinionsListRetryAfter ? "<br>Opinions-list Retry-After: " + escapeHTML(String(match.diagnostics.opinionsListRetryAfter)) : "") +
               (match.diagnostics.opinionsListErrorBody ? "<br>Opinions-list response detail: " + escapeHTML(String(match.diagnostics.opinionsListErrorBody)) : "") +
               "<br>Opinions listed: " + escapeHTML(String(match.diagnostics.listedOpinionCount ?? "not returned")) +
               "</p>" + ((match.diagnostics.opinionFetches || []).map(fetch => "<p>Opinion ID: " + escapeHTML(String(fetch.opinionId ?? "none")) +
                 " — HTTP: " + escapeHTML(String(fetch.httpStatus ?? "not returned")) +
+                (fetch.opinionRetryAfter ? " — Retry-After: " + escapeHTML(String(fetch.opinionRetryAfter)) : "") +
+                (fetch.opinionRetryAttempts ? " — retry attempts: " + escapeHTML(String(fetch.opinionRetryAttempts)) : "") +
+                (fetch.errorBody ? " — response detail: " + escapeHTML(String(fetch.errorBody)) : "") +
                 " — field: " + escapeHTML(String(fetch.textField ?? "none")) +
                 " — text length: " + escapeHTML(String(fetch.textLength ?? 0)) +
                 " — has text: " + escapeHTML(String(fetch.hasText ?? false)) + "</p>").join("")) +
