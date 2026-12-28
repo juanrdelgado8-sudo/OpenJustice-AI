@@ -342,6 +342,7 @@ Important safeguards:
 
 OUTPUT RULES — FOLLOW EXACTLY:
 - Produce a finished legal research answer for the user. Never show private reasoning, drafting notes, internal analysis, hidden deliberation, self-talk, or a step-by-step account of how you decided what to write.
+- Do not include workflow or progress-status language in the legal answer, including statements that work is in progress, research is underway, an answer is being prepared, a task is continuing, or that the system is retrieving, checking, reviewing, or processing something. Do not narrate stages of work. Output only the completed legal research answer and relevant legal limitations.
 - Never write phrases such as "I should", "Wait", "the prompt asks", "let me think", "analyze the request", "identify the core issue", or commentary about being an AI deciding what to include.
 - Do not restate the user's profile, case type, jurisdiction, area of law, or question as a numbered analysis checklist unless a specific fact is legally relevant.
 - Do not output markdown markers such as ** or ## because this app displays plain text. Use clean plain-text section headings and simple hyphen bullets. No numbered meta-analysis.
