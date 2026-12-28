@@ -177,8 +177,18 @@ export default {
           body: new URLSearchParams({ text: sourceText }),
           signal: AbortSignal.timeout(4000)
         });
-        const lookupData = await lookup.json();
-        if (!lookup.ok || !Array.isArray(lookupData)) return json({ error: "CourtListener citation lookup failed.", providerStatus: lookup.status }, 502);
+        const lookupBody = await lookup.text();
+        let lookupData;
+        try { lookupData = JSON.parse(lookupBody); } catch { lookupData = null; }
+        if (!lookup.ok || !Array.isArray(lookupData)) {
+          return json({
+            error: "CourtListener citation lookup failed.",
+            providerStatus: lookup.status,
+            providerRetryAfter: lookup.headers.get("Retry-After") || null,
+            providerResponseDetail: lookupBody.slice(0, 700) || "CourtListener returned an empty response.",
+            providerContentType: lookup.headers.get("Content-Type") || null
+          }, 502);
+        }
         const found = [];
         // Citation lookup can return the same reporter citation more than once
         // when it appears repeatedly in the answer. Keep one result per exact
