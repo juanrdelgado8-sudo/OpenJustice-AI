@@ -327,6 +327,7 @@ Use ALL of these headings in this exact order, and include substantive content u
 4. Governing law to verify
 5. Facts that may matter
 6. Practical research steps
+- Consolidate routine citation-verification instructions into one concise paragraph. If several cases need reporter-citation verification, say "Verify the reporter citations for:" and list all relevant case names and citations together in that same paragraph. Do not create a separate sentence, bullet, or paragraph for each individual citation unless a case requires a distinct verification step.
 7. Important limitations
 
 Under "3. Relevant cases and authorities", select only the most relevant authorities for the exact question and stated jurisdiction. For each, provide the case name, complete reporter citation, year, court, and a concise explanation of the specific rule it supports. Prioritize controlling U.S. Supreme Court authority and then controlling appellate authority for the selected jurisdiction. Include no more than 6 cases unless additional cases are essential. If no authority can be confidently identified, say: "No case authority confidently identified in this response; targeted case-law research is required" and provide targeted official research steps.
