@@ -174,7 +174,8 @@ export default {
         const lookup = await fetch("https://www.courtlistener.com/api/rest/v4/citation-lookup/", {
           method: "POST",
           headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN, "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ text: sourceText })
+          body: new URLSearchParams({ text: sourceText }),
+          signal: AbortSignal.timeout(4000)
         });
         const lookupData = await lookup.json();
         if (!lookup.ok || !Array.isArray(lookupData)) return json({ error: "CourtListener citation lookup failed.", providerStatus: lookup.status }, 502);
@@ -189,30 +190,19 @@ export default {
           seenCitations.add(key);
           return true;
         });
-        // CourtListener may return 429 with Retry-After. Wait and retry only once
-        // per retrieval request, and only for short delays, to avoid hanging the UI.
-        let courtListenerRateLimitRetryUsed = false;
+        // Keep retrieval bounded: return rate-limit diagnostics immediately instead
+        // of waiting, and process only a small number of cases per request.
         const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-        for (const citation of uniqueLookupData.slice(0, 6)) {
+        for (const citation of uniqueLookupData.slice(0, 3)) {
           const clusters = Array.isArray(citation.clusters) ? citation.clusters : [];
           const records = [];
-          for (const cluster of clusters.slice(0, 2)) {
+          for (const cluster of clusters.slice(0, 1)) {
             if (!cluster.id) continue;
             const clusterUrl = "https://www.courtlistener.com/api/rest/v4/clusters/" + cluster.id + "/?fields=id,case_name,date_filed,sub_opinions,absolute_url,citations";
             const clusterHeaders = { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN };
-            let clusterResponse = await fetch(clusterUrl, { headers: clusterHeaders });
-            let clusterRetryAttempts = 0;
-            let clusterRetryAfter = clusterResponse.headers.get("Retry-After") || null;
-            if (clusterResponse.status === 429 && !courtListenerRateLimitRetryUsed && clusterRetryAfter) {
-              const retrySeconds = Number(clusterRetryAfter);
-              if (Number.isFinite(retrySeconds) && retrySeconds >= 0 && retrySeconds <= 60) {
-                courtListenerRateLimitRetryUsed = true;
-                clusterRetryAttempts = 1;
-                await wait(retrySeconds * 1000);
-                clusterResponse = await fetch(clusterUrl, { headers: clusterHeaders });
-                clusterRetryAfter = clusterResponse.headers.get("Retry-After") || clusterRetryAfter;
-              }
-            }
+            let clusterResponse = await fetch(clusterUrl, { headers: clusterHeaders, signal: AbortSignal.timeout(4000) });
+            const clusterRetryAttempts = 0;
+            const clusterRetryAfter = clusterResponse.headers.get("Retry-After") || null;
             if (!clusterResponse.ok) {
               const clusterErrorBody = (await clusterResponse.text().catch(() => "")).slice(0, 500);
               records.push({
@@ -246,7 +236,8 @@ export default {
               const listUrl = "https://www.courtlistener.com/api/rest/v4/opinions/?" +
                 new URLSearchParams({ cluster: clusterId, fields: opinionFields, page_size: "20" });
               const listResponse = await fetch(listUrl, {
-                headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN }
+                headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN },
+                signal: AbortSignal.timeout(4000)
               });
               retrievalDiagnostics.opinionsListHttpStatus = listResponse.status;
               retrievalDiagnostics.opinionsListRetryAfter = listResponse.headers.get("Retry-After") || null;
@@ -262,7 +253,7 @@ export default {
               }
             }
             const opinionTexts = [];
-            const attemptedOpinionLinks = opinionLinks.slice(0, 5);
+            const attemptedOpinionLinks = opinionLinks.slice(0, 2);
             retrievalDiagnostics.attemptedOpinionCount = attemptedOpinionLinks.length;
             let opinionRequestCount = 0;
             for (const link of attemptedOpinionLinks) {
@@ -270,26 +261,16 @@ export default {
                 (link && link.resource_uri ? link.resource_uri :
                 (link && link.id ? "/api/rest/v4/opinions/" + link.id + "/" : ""));
               if (!opinionUrl) continue;
-              if (opinionRequestCount > 0) await wait(1200);
+              if (opinionRequestCount > 0) await wait(350);
               opinionRequestCount++;
               const absoluteOpinionUrl = opinionUrl.startsWith("http") ? opinionUrl : "https://www.courtlistener.com" + opinionUrl;
               const fullOpinionUrl = absoluteOpinionUrl + (absoluteOpinionUrl.includes("?") ? "&" : "?") + "fields=" + encodeURIComponent(opinionFields);
-              let opinionResponse = await fetch(fullOpinionUrl, {
-                headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN }
+              const opinionResponse = await fetch(fullOpinionUrl, {
+                headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN },
+                signal: AbortSignal.timeout(4000)
               });
-              let opinionRetryAfter = opinionResponse.headers.get("Retry-After") || null;
-              let opinionRetryAttempts = 0;
-              if (opinionResponse.status === 429 && opinionRetryAfter) {
-                const retrySeconds = Number(opinionRetryAfter);
-                if (Number.isFinite(retrySeconds) && retrySeconds >= 0 && retrySeconds <= 60) {
-                  await wait(retrySeconds * 1000);
-                  opinionRetryAttempts = 1;
-                  opinionResponse = await fetch(fullOpinionUrl, {
-                    headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN }
-                  });
-                  opinionRetryAfter = opinionResponse.headers.get("Retry-After") || opinionRetryAfter;
-                }
-              }
+              const opinionRetryAfter = opinionResponse.headers.get("Retry-After") || null;
+              const opinionRetryAttempts = 0;
               if (!opinionResponse.ok) {
                 const errorBody = (await opinionResponse.text().catch(() => "")).slice(0, 300);
                 retrievalDiagnostics.opinionFetches.push({ httpStatus: opinionResponse.status, opinionRetryAfter, opinionRetryAttempts, errorBody, hasText: false });
