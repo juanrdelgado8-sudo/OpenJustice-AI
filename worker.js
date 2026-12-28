@@ -187,7 +187,7 @@ export default {
             const clusterResponse = await fetch("https://www.courtlistener.com/api/rest/v4/clusters/" + cluster.id + "/?fields=id,case_name,date_filed,sub_opinions,absolute_url,citations", {
               headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN }
             });
-            if (!clusterResponse.ok) { records.push({ caseName: cluster.case_name || "", retrievalStatus: "case_record_unavailable", opinionTexts: [] }); continue; }
+            if (!clusterResponse.ok) { records.push({ caseName: cluster.case_name || "", citation: citation.citation || "", retrievalStatus: "case_record_unavailable", diagnostics: { clusterId: String(cluster.id), clusterHttpStatus: clusterResponse.status, linkedOpinionCount: 0, opinionsListHttpStatus: null, listedOpinionCount: 0, attemptedOpinionCount: 0, opinionFetches: [] }, opinionTexts: [] }); continue; }
             const clusterData = await clusterResponse.json();
             // Use both the cluster's linked opinions and a direct Opinions API
             // query. Some records expose one route more reliably than the other.
