@@ -158,6 +158,10 @@ async function research(){
       "<p><strong>Jurisdiction:</strong> " + escapeHTML(jurisdiction) + "</p>" +
       "<p><strong>Area of law:</strong> " + escapeHTML(area) + "</p>" +
       "<p><strong>Question:</strong> " + escapeHTML(question) + "</p>" +
+      (data.timing ? "<p class=\"small\">AI response timing — provider request: " +
+        (data.timing.totalProviderMs / 1000).toFixed(1) + " seconds; response headers: " +
+        (data.timing.providerFetchMs / 1000).toFixed(1) + " seconds; response body: " +
+        (data.timing.responseBodyReadMs / 1000).toFixed(1) + " seconds.</p>" : "") +
       "<div class=\"result answer\" id=\"researchAnswer\">" + escapeHTML(data.response || "No response was returned.") + "</div>" +
       "<button id=\"verifyCitationsBtn\" type=\"button\" onclick=\"verifyCitations()\">Verify Case Citations</button>" +
       "<button id=\"retrieveOpinionsBtn\" type=\"button\" onclick=\"retrieveOpinions()\">Retrieve Full Court Opinions</button>" +
