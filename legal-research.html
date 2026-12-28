@@ -276,7 +276,18 @@ async function retrieveOpinions(){
             (match.courtListenerDateField ? " — CourtListener date field: " + escapeHTML(match.courtListenerDateField) : "") +
             (match.recordUrl ? " — <a href='" + escapeHTML(match.recordUrl) + "' target='_blank' rel='noopener'>Open case record</a>" : "") +
             "</p><p class='small'>" + (match.retrievalStatus === "opinion_text_retrieved" ? "Opinion text retrieved." : "No opinion text was available for this record.") +
-            "</p>" + opinions + "</div>";
+            "</p>" +
+            (match.diagnostics ? "<details class='small'><summary>Retrieval diagnostics</summary><p>Cluster ID: " + escapeHTML(String(match.diagnostics.clusterId ?? "not returned")) +
+              "<br>Linked opinions: " + escapeHTML(String(match.diagnostics.linkedOpinionCount ?? "not returned")) +
+              "<br>Opinions-list HTTP status: " + escapeHTML(String(match.diagnostics.opinionsListHttpStatus ?? "not returned")) +
+              "<br>Opinions listed: " + escapeHTML(String(match.diagnostics.listedOpinionCount ?? "not returned")) +
+              "</p>" + ((match.diagnostics.opinionFetches || []).map(fetch => "<p>Opinion ID: " + escapeHTML(String(fetch.opinionId ?? "none")) +
+                " — HTTP: " + escapeHTML(String(fetch.httpStatus ?? "not returned")) +
+                " — field: " + escapeHTML(String(fetch.textField ?? "none")) +
+                " — text length: " + escapeHTML(String(fetch.textLength ?? 0)) +
+                " — has text: " + escapeHTML(String(fetch.hasText ?? false)) + "</p>").join("")) +
+              "</details>" : "") +
+            opinions + "</div>";
         }).join("");
         return "<h4>" + escapeHTML(item.citation || "Citation") + "</h4>" +
           (matches || "<p class='small'>No matching case record was returned.</p>");
