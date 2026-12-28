@@ -193,7 +193,7 @@ export default {
             // query. Some records expose one route more reliably than the other.
             let opinionLinks = Array.isArray(clusterData.sub_opinions) ? clusterData.sub_opinions.slice() : [];
             const clusterId = String(clusterData.id || cluster.id);
-            const retrievalDiagnostics = { clusterId, linkedOpinionCount: opinionLinks.length, opinionsListHttpStatus: null, listedOpinionCount: 0, opinionFetches: [] };
+            const retrievalDiagnostics = { clusterId, clusterHttpStatus: clusterResponse.status, linkedOpinionCount: opinionLinks.length, opinionsListHttpStatus: null, listedOpinionCount: 0, attemptedOpinionCount: 0, opinionFetches: [] };
             const opinionFields = "id,type,author,html_with_citations,plain_text,html,html_lawbox,html_columbia,xml_harvard";
             const listUrl = "https://www.courtlistener.com/api/rest/v4/opinions/?" +
               new URLSearchParams({ cluster: clusterId, fields: opinionFields, page_size: "20" });
