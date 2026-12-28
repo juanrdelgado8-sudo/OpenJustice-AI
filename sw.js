@@ -1,4 +1,4 @@
-const CACHE="openjustice-courtroom-v3";
+const CACHE="openjustice-courtroom-v4";
 const ASSETS=[
   "./",
   "./index.html",
