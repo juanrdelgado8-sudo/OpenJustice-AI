@@ -383,8 +383,7 @@ ${question}`;
       const answerCandidates = [
         modelResult.response,
         modelResult.output,
-        choiceMessage && choiceMessage.content,
-        choiceMessage && choiceMessage.reasoning
+        choiceMessage && choiceMessage.content
       ];
       const answer = answerCandidates.find(value =>
         typeof value === "string" && value.trim().length > 0
