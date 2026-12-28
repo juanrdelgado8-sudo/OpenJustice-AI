@@ -279,6 +279,8 @@ async function retrieveOpinions(){
             "</p>" +
             (match.diagnostics ? "<details class='small'><summary>Retrieval diagnostics</summary><p>Cluster ID: " + escapeHTML(String(match.diagnostics.clusterId ?? "not returned")) +
               "<br>Cluster HTTP status: " + escapeHTML(String(match.diagnostics.clusterHttpStatus ?? "not returned")) +
+              (match.diagnostics.clusterRetryAfter ? "<br>Cluster Retry-After: " + escapeHTML(String(match.diagnostics.clusterRetryAfter)) : "") +
+              (match.diagnostics.clusterErrorBody ? "<br>Cluster response detail: " + escapeHTML(String(match.diagnostics.clusterErrorBody)) : "") +
               "<br>Linked opinions: " + escapeHTML(String(match.diagnostics.linkedOpinionCount ?? "not returned")) +
               "<br>Opinions-list HTTP status: " + escapeHTML(String(match.diagnostics.opinionsListHttpStatus ?? "not returned")) +
               "<br>Opinions listed: " + escapeHTML(String(match.diagnostics.listedOpinionCount ?? "not returned")) +
