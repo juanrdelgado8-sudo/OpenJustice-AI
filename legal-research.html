@@ -257,7 +257,14 @@ async function retrieveOpinions(){
       signal: controller.signal
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Opinion retrieval failed.");
+    if (!response.ok) {
+      const details = [
+        data.providerStatus ? "HTTP " + data.providerStatus : "",
+        data.providerRetryAfter ? "Retry-After: " + data.providerRetryAfter : "",
+        data.providerResponseDetail ? "CourtListener response: " + data.providerResponseDetail : ""
+      ].filter(Boolean).join(" | ");
+      throw new Error((data.error || "Opinion retrieval failed.") + (details ? " — " + details : ""));
+    }
     const cases = Array.isArray(data.cases) ? data.cases : [];
     if (!cases.length) {
       panel.innerHTML = "<p class='small'>No standard case citations were found for opinion retrieval.</p>";
