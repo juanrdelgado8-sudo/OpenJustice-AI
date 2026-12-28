@@ -193,10 +193,13 @@ export default {
         // Keep retrieval bounded: return rate-limit diagnostics immediately instead
         // of waiting, and process only a small number of cases per request.
         const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+        let courtListenerOpinionRateLimited = false;
         for (const citation of uniqueLookupData.slice(0, 3)) {
+          if (courtListenerOpinionRateLimited) break;
           const clusters = Array.isArray(citation.clusters) ? citation.clusters : [];
           const records = [];
           for (const cluster of clusters.slice(0, 1)) {
+            if (courtListenerOpinionRateLimited) break;
             if (!cluster.id) continue;
             const clusterUrl = "https://www.courtlistener.com/api/rest/v4/clusters/" + cluster.id + "/?fields=id,case_name,date_filed,sub_opinions,absolute_url,citations";
             const clusterHeaders = { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN };
@@ -257,6 +260,7 @@ export default {
             retrievalDiagnostics.attemptedOpinionCount = attemptedOpinionLinks.length;
             let opinionRequestCount = 0;
             for (const link of attemptedOpinionLinks) {
+              if (courtListenerOpinionRateLimited) break;
               const opinionUrl = typeof link === "string" ? link :
                 (link && link.resource_uri ? link.resource_uri :
                 (link && link.id ? "/api/rest/v4/opinions/" + link.id + "/" : ""));
@@ -274,6 +278,10 @@ export default {
               if (!opinionResponse.ok) {
                 const errorBody = (await opinionResponse.text().catch(() => "")).slice(0, 300);
                 retrievalDiagnostics.opinionFetches.push({ httpStatus: opinionResponse.status, opinionRetryAfter, opinionRetryAttempts, errorBody, hasText: false });
+                if (opinionResponse.status === 429) {
+                  courtListenerOpinionRateLimited = true;
+                  break;
+                }
                 continue;
               }
               const opinion = await opinionResponse.json();
