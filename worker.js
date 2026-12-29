@@ -231,6 +231,57 @@ export default {
           }
           return json(failure, 502);
         }
+
+        // Fall back to the selected case name when citation lookup returns no cluster.
+        const hasCitationCluster = lookupData.some(item =>
+          Array.isArray(item.clusters) && item.clusters.some(cluster => cluster && cluster.id)
+        );
+        const selectedCaseName = typeof body.caseName === "string" ? body.caseName.trim() : "";
+        const selectedYear = typeof body.year === "string" ? body.year.trim() : "";
+        let caseNameFallbackUsed = false;
+        let caseNameFallbackStatus = "not_needed";
+        if (!hasCitationCluster && selectedCaseName) {
+          const safeName = selectedCaseName.replace(/\\/g, " ").replace(/"/g, "\\\"");
+          const query = 'caseName:"' + safeName + '"' +
+            (/^\\d{4}$/.test(selectedYear)
+              ? " AND dateFiled:[" + selectedYear + "-01-01 TO " + selectedYear + "-12-31]"
+              : "");
+          const searchUrl = "https://www.courtlistener.com/api/rest/v4/search/?" +
+            new URLSearchParams({ q: query, type: "o" }).toString();
+          const searchResponse = await fetch(searchUrl, {
+            headers: { "Authorization": "Token " + env.COURTLISTENER_API_TOKEN },
+            signal: AbortSignal.timeout(4000)
+          });
+          caseNameFallbackUsed = true;
+          if (searchResponse.status === 429) {
+            const retryAfter = searchResponse.headers.get("Retry-After") || null;
+            const failure = {
+              error: "CourtListener is temporarily rate-limited. Please wait before trying again.",
+              providerStatus: 429,
+              providerRetryAfter: retryAfter,
+              cooldownActive: true
+            };
+            await saveCourtListenerCooldown(failure, retryAfter);
+            return json(failure, 429);
+          }
+          if (searchResponse.ok) {
+            const searchData = await searchResponse.json();
+            const results = Array.isArray(searchData.results) ? searchData.results : [];
+            caseNameFallbackStatus = results.length ? "matches_found" : "no_match";
+            const fallbackClusters = results.filter(item => item && item.cluster_id).slice(0, 5).map(item => ({
+              id: item.cluster_id,
+              case_name: item.caseName || item.case_name || selectedCaseName,
+              date_filed: item.dateFiled || item.date_filed || "",
+              absolute_url: item.absolute_url || "",
+              citations: Array.isArray(item.citation) ? item.citation : []
+            }));
+            if (fallbackClusters.length) {
+              lookupData = [{ citation: sourceText, status: "case_name_fallback", clusters: fallbackClusters }];
+            }
+          } else {
+            caseNameFallbackStatus = "search_http_" + searchResponse.status;
+          }
+        }
         const found = [];
         // Citation lookup can return the same reporter citation more than once
         // when it appears repeatedly in the answer. Keep one result per exact
@@ -357,7 +408,7 @@ export default {
           }
           found.push({ citation: citation.citation || "", lookupStatus: citation.status, matches: records });
         }
-        return json({ success: true, source: "CourtListener citation lookup, cluster, and opinion APIs", checkedAt: new Date().toISOString(), cases: found, note: "Retrieved opinion text is source material only. This endpoint does not determine whether a holding supports a proposition or whether the case remains good law. Database date fields are not confirmed decision dates." });
+        return json({ success: true, source: "CourtListener citation lookup, cluster, and opinion APIs", checkedAt: new Date().toISOString(), caseNameFallbackUsed, caseNameFallbackStatus, cases: found, note: "Retrieved opinion text is source material only. This endpoint does not determine whether a holding supports a proposition or whether the case remains good law. Database date fields are not confirmed decision dates." });
       } catch (error) {
         return json({ error: "Unable to retrieve court opinion text.", detail: error && error.message ? error.message : "Unknown network error." }, 502);
       }
