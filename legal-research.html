@@ -398,21 +398,34 @@ async function retrieveOpinions(){
     "<p class='small'>Choose a case name to retrieve only that case's citation record and available opinion text. No CourtListener lookup is made until you select a case.</p>" +
     "<div class='case-picker'>" +
     pairs.map((item, index) =>
-      "<button type='button' class='case-select' data-case-index='" + index + "'>" +
-      escapeHTML(item.caseName) + " — " + escapeHTML(item.citation) + "</button>"
+      "<div class='case-entry'>" +
+      "<button type='button' class='case-select' data-case-index='" + index + "' aria-expanded='false'>" +
+      escapeHTML(item.caseName) + " — " + escapeHTML(item.citation) + "</button>" +
+      "<div class='case-inline-results' data-opinion-results-index='" + index + "' aria-live='polite' hidden></div>" +
+      "</div>"
     ).join("") +
-    "</div><div id='selectedCaseOpinion' aria-live='polite'></div>";
+    "</div>";
 
   const picker = panel.querySelector(".case-picker");
-  const resultPanel = panel.querySelector("#selectedCaseOpinion");
   const cachedResults = new Map();
   let requestInProgress = false;
 
   picker.addEventListener("click", async event => {
     const button = event.target.closest("[data-case-index]");
     if (!button || requestInProgress) return;
-    const selected = pairs[Number(button.getAttribute("data-case-index"))];
-    if (!selected) return;
+    const index = Number(button.getAttribute("data-case-index"));
+    const selected = pairs[index];
+    const entry = button.closest(".case-entry");
+    const resultPanel = entry && entry.querySelector("[data-opinion-results-index]");
+    if (!selected || !resultPanel) return;
+
+    if (!resultPanel.hidden) {
+      resultPanel.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      return;
+    }
+    resultPanel.hidden = false;
+    button.setAttribute("aria-expanded", "true");
 
     if (cachedResults.has(selected.citation)) {
       resultPanel.innerHTML = "<h4>" + escapeHTML(selected.caseName) + "</h4>" + cachedResults.get(selected.citation);
