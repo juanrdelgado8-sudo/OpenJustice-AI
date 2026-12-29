@@ -175,71 +175,139 @@ async function research(){
   }
 }
 
-async function verifyCitations(){
-  const answer = document.getElementById("researchAnswer");
-  const citationResults = document.getElementById("citationResults");
-  if (!answer) return;
-  citationResults.innerHTML = "<p class='small'>Checking citations against CourtListener...</p>";
-  try {
-    const response = await fetch(OPENJUSTICE_API_URL + "/verify-citations", {
-      method: "POST",
-      mode: "cors",
-      cache: "no-store",
-      headers: { "Content-Type": "text/plain;charset=UTF-8" },
-      body: JSON.stringify({ text: answer.innerText })
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Citation verification failed.");
-    if (!Array.isArray(data.citations) || data.citations.length === 0) {
-      const searches = Array.isArray(data.caseNameSearches) ? data.caseNameSearches : [];
-      if (!searches.length) {
-        citationResults.innerHTML = "<p class='small'>No case names or standard reporter citations could be identified in the answer. The AI must provide case names before they can be searched.</p>";
-        return;
-      }
-      citationResults.innerHTML = "<h3>Case-name search results</h3>" +
-        searches.map(item => {
-          const matches = (item.matches || []).map(match =>
-            "<p class='small'><strong>" + escapeHTML(match.caseName || "Case name unavailable") + "</strong>" +
-            (match.citations && match.citations.length ? " — " + escapeHTML(match.citations.join("; ")) : "") +
-            (match.court ? " — " + escapeHTML(match.court) : "") +
-            (match.recordDate ? " — CourtListener date field: " + escapeHTML(match.recordDate) : "") +
-            (match.url ? " <a href='" + escapeHTML(match.url) + "' target='_blank' rel='noopener'>Open record</a>" : "") +
-            "</p>"
-          ).join("");
-          return "<div class='result'><strong>" + escapeHTML(item.caseName) +
-            (item.year ? " (" + escapeHTML(item.year) + ")" : "") + "</strong><p>" +
-            (item.status === "search_matches_found" ? "Possible case records found — confirm the exact case and citation." :
-             item.status === "no_search_match" ? "No matching case record found." : "Case-name search could not be completed.") +
-            "</p>" + matches + "</div>";
-        }).join("") +
-        "<p class='small'>These are possible name-search matches, not verified citations. Any CourtListener date field shown is a database record date and may not be the opinion decision date. Confirm the decision date from the official opinion, then check later treatment before relying on it.</p>";
-      return;
-    }
-    citationResults.innerHTML = "<h3>Citation verification results</h3>" +
-      data.citations.map(item => {
-        const statusLabel = item.status === 200 ? "Found in CourtListener" :
-          item.status === 300 ? "Multiple possible matches — review required" :
-          item.status === 404 ? "Not found in CourtListener" :
-          item.status === 400 ? "Citation format not recognized" :
-          item.status === 429 ? "Lookup limit reached" : "Unverified";
-        const matches = item.matches.map(match =>
-          "<p class='small'>" + escapeHTML(match.caseName || "Case name unavailable") +
-          (match.court ? " — " + escapeHTML(match.court) : "") +
-          (match.recordDate ? " — CourtListener date field: " + escapeHTML(match.recordDate) : "") +
-          (match.url ? " <a href='" + escapeHTML(match.url) + "' target='_blank' rel='noopener'>Open record</a>" : "") +
-          "</p>"
-        ).join("");
-        return "<div class='result'><strong>" + escapeHTML(item.citation) +
-          "</strong><p>" + escapeHTML(statusLabel) + "</p>" + matches +
-          (item.error ? "<p class='small'>" + escapeHTML(item.error) + "</p>" : "") +
-          "</div>";
-      }).join("") +
-      "<p class='small'>A database match confirms that a citation record exists; it does not prove that the case supports the AI's legal proposition, remains good law, or controls in the selected jurisdiction. Any CourtListener date field shown is not necessarily the opinion decision date; verify the decision date from the official opinion. Review the opinion and later treatment.</p>";
-  } catch (error) {
-    citationResults.innerHTML = "<p class='small'>Verification unavailable: " + escapeHTML(error.message) + "</p>";
+function extractCaseReferences(sourceText){
+  const casePattern = /\\b([A-Z][A-Za-z’'.&-]*(?:\\s+[A-Z][A-Za-z’'.&-]*){0,5}\\s+v\\.\\s+[A-Z][A-Za-z’'.&-]*(?:\\s+[A-Z][A-Za-z’'.&-]*){0,6})(?:\\s*\\((\\d{4})\\))?/g;
+  const reporterPattern = /\\b\\d{1,4}\\s+[A-Z][A-Za-z.]*(?:\\s+[A-Z][A-Za-z.]*)?\\s+\\d{1,5}(?:,\\s*\\d{1,5})?\\s+\\(\\d{4}\\)/;
+  const references = [];
+  const seen = new Set();
+  let match;
+  while ((match = casePattern.exec(sourceText)) !== null && references.length < 12) {
+    const caseName = match[1].trim();
+    const followingText = sourceText.slice(match.index + match[0].length, match.index + match[0].length + 260);
+    const citationMatch = followingText.match(reporterPattern);
+    const citation = citationMatch ? citationMatch[0].replace(/\\s+/g, " ").trim() : "";
+    const year = match[2] || (citation.match(/\\((\\d{4})\\)$/) || [])[1] || "";
+    const key = (caseName + "|" + citation).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    references.push({ caseName, citation, year });
   }
+  return references;
 }
 
+async function verifyCitations(){
+  const answer = document.getElementById("researchAnswer");
+  const panel = document.getElementById("citationResults");
+  if (!answer || !panel) return;
+
+  const references = extractCaseReferences(answer.innerText);
+  if (!references.length) {
+    panel.innerHTML = "<p class='small'>No individual case names were identified in the answer. The AI must name the cases before they can be checked.</p>";
+    return;
+  }
+
+  panel.innerHTML = "<h3>Case citation verification</h3>" +
+    "<p class='small'>Select one highlighted case to see only that case's citation results. No CourtListener lookup is made until you select a case.</p>" +
+    "<div class='case-picker'>" +
+    references.map((item, index) =>
+      "<button type='button' class='case-select' data-verify-case-index='" + index + "'>" +
+      escapeHTML(item.caseName) +
+      (item.citation ? " — " + escapeHTML(item.citation) : (item.year ? " (" + escapeHTML(item.year) + ")" : "")) +
+      "</button>"
+    ).join("") +
+    "</div><div id='selectedCitationVerification' aria-live='polite'></div>";
+
+  const picker = panel.querySelector(".case-picker");
+  const resultPanel = panel.querySelector("#selectedCitationVerification");
+  const cache = new Map();
+  let requestInProgress = false;
+
+  picker.addEventListener("click", async event => {
+    const button = event.target.closest("[data-verify-case-index]");
+    if (!button || requestInProgress) return;
+    const selected = references[Number(button.getAttribute("data-verify-case-index"))];
+    if (!selected) return;
+
+    const cacheKey = selected.caseName + "|" + selected.citation + "|" + selected.year;
+    if (cache.has(cacheKey)) {
+      resultPanel.innerHTML = cache.get(cacheKey);
+      return;
+    }
+
+    requestInProgress = true;
+    picker.querySelectorAll("button").forEach(item => item.disabled = true);
+    resultPanel.innerHTML = "<p class='small'>Checking only " + escapeHTML(selected.caseName) + "...</p>";
+
+    try {
+      const searchText = selected.citation
+        ? selected.caseName + ", " + selected.citation
+        : selected.caseName + (selected.year ? " (" + selected.year + ")" : "");
+      const response = await fetch(OPENJUSTICE_API_URL + "/verify-citations", {
+        method: "POST",
+        mode: "cors",
+        cache: "no-store",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify({ text: searchText })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        const detail = data.detail ? " — " + data.detail : "";
+        throw new Error((data.error || "Citation verification failed (HTTP " + response.status + ").") + detail);
+      }
+
+      const citationCards = (Array.isArray(data.citations) ? data.citations : []).map(item => {
+        const statusLabel = item.status === 200 ? "Citation record found" :
+          item.status === 300 ? "Multiple possible matches — review required" :
+          item.status === 404 ? "No matching citation record found" :
+          item.status === 400 ? "Citation format not recognized" :
+          item.status === 429 ? "Lookup limit reached" : "Not confirmed";
+        const matches = (Array.isArray(item.matches) ? item.matches : []).map(match => {
+          const safeUrl = typeof match.url === "string" && match.url.startsWith("https://www.courtlistener.com/")
+            ? "<a href='" + escapeHTML(match.url) + "' target='_blank' rel='noopener'>Open CourtListener record</a>"
+            : "";
+          return "<p class='small'>" + escapeHTML(match.caseName || "Case name unavailable") +
+            (match.court ? " — " + escapeHTML(match.court) : "") +
+            (match.recordDate ? " — Database record date: " + escapeHTML(match.recordDate) : "") +
+            (safeUrl ? " — " + safeUrl : "") + "</p>";
+        }).join("");
+        return "<div class='result'><strong>" + escapeHTML(item.citation || selected.citation || "Citation lookup") +
+          "</strong><p>" + escapeHTML(statusLabel) + "</p>" + matches +
+          (item.error ? "<p class='small'>" + escapeHTML(item.error) + "</p>" : "") + "</div>";
+      }).join("");
+
+      const nameCards = (Array.isArray(data.caseNameSearches) ? data.caseNameSearches : []).map(item => {
+        const matches = (Array.isArray(item.matches) ? item.matches : []).map(match => {
+          const citations = Array.isArray(match.citations) ? match.citations : [];
+          const safeUrl = typeof match.url === "string" && match.url.startsWith("https://www.courtlistener.com/")
+            ? "<a href='" + escapeHTML(match.url) + "' target='_blank' rel='noopener'>Open CourtListener record</a>"
+            : "";
+          return "<p class='small'><strong>" + escapeHTML(match.caseName || "Case name unavailable") + "</strong>" +
+            (citations.length ? " — " + escapeHTML(citations.join("; ")) : "") +
+            (match.court ? " — " + escapeHTML(match.court) : "") +
+            (match.recordDate ? " — Database record date: " + escapeHTML(match.recordDate) : "") +
+            (safeUrl ? " — " + safeUrl : "") + "</p>";
+        }).join("");
+        return "<div class='result'><strong>" + escapeHTML(item.caseName || selected.caseName) +
+          (item.year ? " (" + escapeHTML(item.year) + ")" : "") + "</strong><p>" +
+          (item.status === "search_matches_found" ? "Possible case records found — confirm the exact case." :
+           item.status === "no_search_match" ? "No matching case record found." :
+           "Case-name search could not be completed.") + "</p>" +
+          (matches || "<p class='small'>No matching records were returned.</p>") + "</div>";
+      }).join("");
+
+      let rendered = "<h4>" + escapeHTML(selected.caseName) + "</h4>" +
+        (citationCards || nameCards || "<p class='small'>No citation or case-name results were returned for this case.</p>") +
+        "<p class='small'>A database match does not establish that the case supports the legal proposition, remains good law, or controls in this jurisdiction. Confirm the opinion and later treatment using authoritative sources. Database record dates are not necessarily decision dates.</p>";
+      cache.set(cacheKey, rendered);
+      resultPanel.innerHTML = rendered;
+    } catch (error) {
+      resultPanel.innerHTML = "<h4>" + escapeHTML(selected.caseName) + "</h4><p class='small'>Verification unavailable: " + escapeHTML(error.message) + "</p>";
+    } finally {
+      requestInProgress = false;
+      picker.querySelectorAll("button").forEach(item => item.disabled = false);
+    }
+  });
+}
 
 function extractCaseCitationPairs(sourceText){
   const casePattern = /\b([A-Z][A-Za-z’'.&-]*(?:\s+[A-Z][A-Za-z’'.&-]*){0,5}\s+v\.\s+[A-Z][A-Za-z’'.&-]*(?:\s+[A-Z][A-Za-z’'.&-]*){0,6})/g;
