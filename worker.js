@@ -301,7 +301,7 @@ export default {
           if (courtListenerOpinionRateLimited) break;
           const clusters = Array.isArray(citation.clusters) ? citation.clusters : [];
           const records = [];
-          for (const cluster of clusters.slice(0, 1)) {
+          for (const cluster of clusters.slice(0, 5)) {
             if (courtListenerOpinionRateLimited) break;
             if (!cluster.id) continue;
             const clusterUrl = "https://www.courtlistener.com/api/rest/v4/clusters/" + cluster.id + "/?fields=id,case_name,date_filed,sub_opinions,absolute_url,citations";
@@ -310,6 +310,16 @@ export default {
             const clusterRetryAttempts = 0;
             const clusterRetryAfter = clusterResponse.headers.get("Retry-After") || null;
             if (!clusterResponse.ok) {
+              if (clusterResponse.status === 429) {
+                const failure = {
+                  error: "CourtListener is temporarily rate-limited. Please wait before trying again.",
+                  providerStatus: 429,
+                  providerRetryAfter: clusterRetryAfter,
+                  cooldownActive: true
+                };
+                await saveCourtListenerCooldown(failure, clusterRetryAfter);
+                return json(failure, 429);
+              }
               const clusterErrorBody = (await clusterResponse.text().catch(() => "")).slice(0, 500);
               records.push({
                 caseName: cluster.case_name || "",
@@ -356,6 +366,16 @@ export default {
                 }
               } else {
                 retrievalDiagnostics.opinionsListErrorBody = (await listResponse.text().catch(() => "")).slice(0, 500);
+                if (listResponse.status === 429) {
+                  const failure = {
+                    error: "CourtListener is temporarily rate-limited. Please wait before trying again.",
+                    providerStatus: 429,
+                    providerRetryAfter: retrievalDiagnostics.opinionsListRetryAfter,
+                    cooldownActive: true
+                  };
+                  await saveCourtListenerCooldown(failure, retrievalDiagnostics.opinionsListRetryAfter);
+                  return json(failure, 429);
+                }
               }
             }
             const opinionTexts = [];
@@ -382,8 +402,14 @@ export default {
                 const errorBody = (await opinionResponse.text().catch(() => "")).slice(0, 300);
                 retrievalDiagnostics.opinionFetches.push({ httpStatus: opinionResponse.status, opinionRetryAfter, opinionRetryAttempts, errorBody, hasText: false });
                 if (opinionResponse.status === 429) {
-                  courtListenerOpinionRateLimited = true;
-                  break;
+                  const failure = {
+                    error: "CourtListener is temporarily rate-limited. Please wait before trying again.",
+                    providerStatus: 429,
+                    providerRetryAfter: opinionRetryAfter,
+                    cooldownActive: true
+                  };
+                  await saveCourtListenerCooldown(failure, opinionRetryAfter);
+                  return json(failure, 429);
                 }
                 continue;
               }

@@ -344,8 +344,11 @@ function extractCaseCitationPairs(sourceText){
 
 function renderOpinionMaterials(data){
   const cases = Array.isArray(data.cases) ? data.cases : [];
-  if (!cases.length) return "<p class='small'>No matching case record was returned for this citation.</p>";
-  return cases.map(item => {
+  const fallbackNotice = data.caseNameFallbackUsed
+    ? "<p class='small'>Case-name fallback: " + escapeHTML(data.caseNameFallbackStatus || "status unavailable") + ".</p>"
+    : "";
+  if (!cases.length) return fallbackNotice + "<p class='small'>No matching case record was returned for this citation.</p>";
+  return fallbackNotice + cases.map(item => {
     const matches = (item.matches || []).map(match => {
       const opinions = (match.opinionTexts || []).map(opinion =>
         "<div class='result'><p><strong>Opinion text retrieved</strong>" +
