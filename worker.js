@@ -243,7 +243,7 @@ export default {
         if (!hasCitationCluster && selectedCaseName) {
           const safeName = selectedCaseName.replace(/\\/g, " ").replace(/"/g, "\\\"");
           const query = 'caseName:"' + safeName + '"' +
-            (/^\\d{4}$/.test(selectedYear)
+            (/^\d{4}$/.test(selectedYear)
               ? " AND dateFiled:[" + selectedYear + "-01-01 TO " + selectedYear + "-12-31]"
               : "");
           const searchUrl = "https://www.courtlistener.com/api/rest/v4/search/?" +
