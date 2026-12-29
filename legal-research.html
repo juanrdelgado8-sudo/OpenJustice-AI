@@ -207,27 +207,40 @@ async function verifyCitations(){
   }
 
   panel.innerHTML = "<h3>Case citation verification</h3>" +
-    "<p class='small'>Select one highlighted case to see only that case's citation results. No CourtListener lookup is made until you select a case.</p>" +
+    "<p class='small'>Select any case to expand its citation results directly underneath that case. Each case keeps its own results in the list.</p>" +
     "<div class='case-picker'>" +
     references.map((item, index) =>
-      "<button type='button' class='case-select' data-verify-case-index='" + index + "'>" +
+      "<div class='case-entry'>" +
+      "<button type='button' class='case-select' data-verify-case-index='" + index + "' aria-expanded='false'>" +
       escapeHTML(item.caseName) +
       (item.citation ? " — " + escapeHTML(item.citation) : (item.year ? " (" + escapeHTML(item.year) + ")" : "")) +
-      "</button>"
+      "</button>" +
+      "<div class='case-inline-results' data-case-results-index='" + index + "' aria-live='polite' hidden></div>" +
+      "</div>"
     ).join("") +
-    "</div><div id='selectedCitationVerification' aria-live='polite'></div>";
+    "</div>";
 
   const picker = panel.querySelector(".case-picker");
-  const resultPanel = panel.querySelector("#selectedCitationVerification");
   const cache = new Map();
   let requestInProgress = false;
 
   picker.addEventListener("click", async event => {
     const button = event.target.closest("[data-verify-case-index]");
     if (!button || requestInProgress) return;
-    const selected = references[Number(button.getAttribute("data-verify-case-index"))];
-    if (!selected) return;
+    const index = Number(button.getAttribute("data-verify-case-index"));
+    const selected = references[index];
+    const entry = button.closest(".case-entry");
+    const resultPanel = entry && entry.querySelector("[data-case-results-index]");
+    if (!selected || !resultPanel) return;
 
+    if (!resultPanel.hidden) {
+      resultPanel.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      return;
+    }
+
+    resultPanel.hidden = false;
+    button.setAttribute("aria-expanded", "true");
     const cacheKey = selected.caseName + "|" + selected.citation + "|" + selected.year;
     if (cache.has(cacheKey)) {
       resultPanel.innerHTML = cache.get(cacheKey);
@@ -295,7 +308,7 @@ async function verifyCitations(){
           (matches || "<p class='small'>No matching records were returned.</p>") + "</div>";
       }).join("");
 
-      let rendered = "<h4>" + escapeHTML(selected.caseName) + "</h4>" +
+      const rendered = "<h4>" + escapeHTML(selected.caseName) + "</h4>" +
         (citationCards || nameCards || "<p class='small'>No citation or case-name results were returned for this case.</p>") +
         "<p class='small'>A database match does not establish that the case supports the legal proposition, remains good law, or controls in this jurisdiction. Confirm the opinion and later treatment using authoritative sources. Database record dates are not necessarily decision dates.</p>";
       cache.set(cacheKey, rendered);
