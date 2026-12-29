@@ -444,7 +444,7 @@ async function retrieveOpinions(){
         mode: "cors",
         cache: "no-store",
         headers: { "Content-Type": "text/plain;charset=UTF-8" },
-        body: JSON.stringify({ text: selected.citation }),
+        body: JSON.stringify({ text: selected.citation, caseName: selected.caseName, year: (selected.citation.match(/\((\d{4})\)/) || [])[1] || "" }),
         signal: controller.signal
       });
       const rawResponse = await response.text();
