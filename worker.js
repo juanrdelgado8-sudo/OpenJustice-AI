@@ -29,13 +29,13 @@ async function saveCourtListenerCooldown(payload, retryAfter) {
 }
 
 function json(data, status = 200) {
-  return new Response(JSON.stringify({ ...data, workerBuild: "oj-opinion-diag-20261227-a" }), {
+  return new Response(JSON.stringify({ ...data, workerBuild: "oj-opinion-perf-20261229-a" }), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": "Content-Type, X-OpenJustice-Session",
       "Cache-Control": "no-store"
     }
   });
@@ -91,7 +91,7 @@ export default {
         headers: {
           "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
           "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-          "Access-Control-Allow-Headers": "Content-Type",
+          "Access-Control-Allow-Headers": "Content-Type, X-OpenJustice-Session",
           "Access-Control-Max-Age": "86400"
         }
       });
@@ -582,6 +582,7 @@ Research question:
 ${question}`;
 
     try {
+      const sessionAffinity = request.headers.get("X-OpenJustice-Session");
       const aiRequestStartedAt = Date.now();
       const aiResponse = await fetch(
         `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/run/${MODEL}`,
@@ -589,7 +590,10 @@ ${question}`;
           method: "POST",
           headers: {
             "Authorization": `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            ...(sessionAffinity && /^[A-Za-z0-9_-]{16,80}$/.test(sessionAffinity)
+              ? { "x-session-affinity": sessionAffinity }
+              : {})
           },
           body: JSON.stringify({
             messages: [
@@ -652,6 +656,10 @@ ${question}`;
           responseBodyReadMs: aiResponseBodyDurationMs,
           totalProviderMs: aiTotalDurationMs
         },
+        usage: modelResult.usage || null,
+        finishReason: choiceMessage && choiceMessage.finish_reason ? choiceMessage.finish_reason : null,
+        systemPromptCharacters: systemPrompt.length,
+        userPromptCharacters: userPrompt.length,
         providerStatus: aiResponse.status,
         jurisdiction,
         area,
