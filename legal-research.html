@@ -113,6 +113,7 @@ footer{text-align:center;padding:24px;color:#bdc9d8}
 
 <script>
 const OPENJUSTICE_API_URL = "https://mute-bar-2198openjustice-api.openjustice-ai.workers.dev";
+let latestResearchDiagnostics = null;
 
 async function research(){
   const jurisdiction = document.getElementById("jurisdiction").value;
@@ -130,6 +131,7 @@ async function research(){
   output.innerHTML = "<p>Connecting to OpenJustice AI...</p>";
   results.hidden = false;
 
+  const requestStartedAt = Date.now();
   try {
     const response = await fetch(OPENJUSTICE_API_URL + "/research", {
       method: "POST",
@@ -147,11 +149,22 @@ async function research(){
     });
 
     const data = await response.json();
+    const clientElapsedMs = Date.now() - requestStartedAt;
 
     if (!response.ok) {
       const detail = data.detail ? " " + data.detail : "";
       throw new Error((data.error || data.message || ("Request failed (" + response.status + ").")) + detail);
     }
+
+    latestResearchDiagnostics = {
+      clientElapsedMs,
+      timing: data.timing || null,
+      providerStatus: response.status,
+      model: data.model || "Not returned",
+      responseCharacters: typeof data.response === "string" ? data.response.length : 0,
+      questionCharacters: question.length,
+      completedAt: new Date().toISOString()
+    };
 
     output.innerHTML =
       "<p><strong>AI research response</strong></p>" +
@@ -166,6 +179,8 @@ async function research(){
       "<div class=\"result answer\" id=\"researchAnswer\">" + escapeHTML(data.response || "No response was returned.") + "</div>" +
       "<button id=\"verifyCitationsBtn\" type=\"button\" onclick=\"verifyCitations()\">Verify Case Citations</button>" +
       "<button id=\"retrieveOpinionsBtn\" type=\"button\" onclick=\"retrieveOpinions()\">Retrieve Full Court Opinions</button>" +
+      "<button id=\"providerDiagnosticsBtn\" type=\"button\" onclick=\"showProviderDiagnostics()\">Provider Diagnostics</button>" +
+      "<div id=\"providerDiagnosticsResults\" aria-live=\"polite\"></div>" +
       "<div id=\"citationResults\" aria-live=\"polite\"></div>" +
       "<p class=\"small\">" + escapeHTML(data.disclaimer || "AI-generated legal information is not legal advice. Verify all authorities against current official sources.") + "</p>";
   } catch (error) {
@@ -173,6 +188,40 @@ async function research(){
       "<p><strong>Connection error:</strong> " + escapeHTML(error.message) + "</p>" +
       "<p class=\"small\">The research request could not be completed. Please try again later.</p>";
   }
+}
+
+function showProviderDiagnostics(){
+  const panel = document.getElementById("providerDiagnosticsResults");
+  if (!panel) return;
+  if (!panel.hidden && panel.innerHTML) {
+    panel.hidden = true;
+    return;
+  }
+  const d = latestResearchDiagnostics;
+  if (!d) {
+    panel.innerHTML = "<div class='result'><strong>No completed research timing is available.</strong><p class='small'>Run a Legal Research request first. This diagnostic button does not send another AI request.</p></div>";
+    panel.hidden = false;
+    return;
+  }
+  const t = d.timing || {};
+  const seconds = value => Number.isFinite(value) ? (value / 1000).toFixed(2) + " seconds" : "Not returned by Worker";
+  const fetchMs = Number.isFinite(t.providerFetchMs) ? t.providerFetchMs : null;
+  const bodyMs = Number.isFinite(t.responseBodyReadMs) ? t.responseBodyReadMs : null;
+  const totalMs = Number.isFinite(t.totalProviderMs) ? t.totalProviderMs : null;
+  const providerGap = fetchMs !== null && bodyMs !== null ? Math.max(0, totalMs - fetchMs - bodyMs) : null;
+  panel.innerHTML = "<div class='result'><h3>Provider request diagnostics</h3>" +
+    "<p><strong>Total time from Submit:</strong> " + seconds(d.clientElapsedMs) + "</p>" +
+    "<p><strong>Provider total:</strong> " + seconds(totalMs) + "</p>" +
+    "<p><strong>Waiting for provider response/headers:</strong> " + seconds(fetchMs) + "</p>" +
+    "<p><strong>Reading provider response body:</strong> " + seconds(bodyMs) + "</p>" +
+    "<p><strong>Unaccounted provider timing difference:</strong> " + (providerGap === null ? "Not available" : seconds(providerGap)) + "</p>" +
+    "<p><strong>Model:</strong> " + escapeHTML(String(d.model)) + "</p>" +
+    "<p><strong>HTTP status:</strong> " + escapeHTML(String(d.providerStatus)) + "</p>" +
+    "<p><strong>Answer size:</strong> " + escapeHTML(String(d.responseCharacters)) + " characters</p>" +
+    "<p><strong>Question size:</strong> " + escapeHTML(String(d.questionCharacters)) + " characters</p>" +
+    "<p><strong>Completed:</strong> " + escapeHTML(d.completedAt) + "</p>" +
+    "<p class='small'>How to read this: a large provider total means the delay is at the AI service or its network response. A large response-body time means the model is taking longer to deliver its generated text. If provider total is low but Submit time is high, the extra delay is outside the measured provider request. This reports the latest request only and does not make another AI call.</p></div>";
+  panel.hidden = false;
 }
 
 function extractCaseReferences(sourceText){
