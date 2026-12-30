@@ -41,6 +41,50 @@ function json(data, status = 200) {
   });
 }
 
+function cleanGeneratedAnswer(value) {
+  const lines = String(value).replace(/\\r\\n?/g, "\\n").split("\\n");
+  const output = [];
+  const normalize = line => line
+    .replace(/^\\s*[-*•]\\s*/, "")
+    .replace(/\\s+/g, " ")
+    .replace(/[.。!?;:,]+$/g, "")
+    .trim()
+    .toLowerCase();
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const current = normalize(line);
+    if (!current) {
+      if (output.length && output[output.length - 1] !== "") output.push("");
+      continue;
+    }
+
+    const isBullet = /^\\s*[-*•]\\s+/.test(line);
+    const previousLine = output.length ? output[output.length - 1] : "";
+    const previous = normalize(previousLine);
+    const nextLine = lines.slice(i + 1).find(item => normalize(item));
+    const next = nextLine ? normalize(nextLine) : "";
+    const previousIsBullet = /^\\s*[-*•]\\s+/.test(previousLine);
+    const nextIsBullet = nextLine ? /^\\s*[-*•]\\s+/.test(nextLine) : false;
+
+    // Remove exact repeated adjacent bullets.
+    if (isBullet && previousIsBullet && current === previous) continue;
+
+    // A malformed fragment sometimes interrupts a repeated bullet loop.
+    // Remove it only when the same substantial bullet appears immediately
+    // before and after it; preserve distinct legal points elsewhere.
+    if (isBullet && previousIsBullet && nextIsBullet &&
+        previous.length >= 45 && next === previous &&
+        current !== previous && current.startsWith(previous.slice(0, Math.min(38, previous.length)))) {
+      continue;
+    }
+
+    output.push(line.trimEnd());
+  }
+
+  return output.join("\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -512,7 +556,7 @@ STRUCTURED LEGAL EXPLANATION FORMAT:
 - Do not repeat the same introductory phrase in every bullet (for example, do not begin several consecutive bullets with "The consent exception requires..."). State the governing idea once, then use short, distinct labels followed by a colon, such as "Voluntary consent: ...", "Authority: ...", "Scope: ...", and "Withdrawal: ...".
 - Avoid repetitive sentence openings and repeated framing such as "whether the scope of...", "the scope of consent...", "the question is whether...", or "this requires determining whether..." across adjacent sentences or bullets. State the governing legal standard directly, then explain the relevant boundary or application once.
 - When discussing scope, explain the applicable legal limit in direct language instead of repeatedly restating the word "scope". For consent searches, for example, explain once that officers must remain within the objectively reasonable boundaries of the consent given; then identify any distinct issue, such as ambiguity, a limitation imposed by the consenting person, or withdrawal, without repeating the same rule.
-- Vary sentence structure naturally. Do not replace one repeated phrase with another repeated phrase. Remove redundant clauses while preserving each legally distinct requirement, exception, limitation, and factual consideration.
+- Vary sentence structure naturally. Do not replace one repeated phrase with another repeated phrase. Remove redundant clauses while preserving each legally distinct requirement, exception, limitation, and factual consideration. Never repeat an identical bullet, sentence, or paragraph. Before finishing, scan the entire answer for accidental loops, duplicated lines, and fragments that have been spliced into otherwise complete sentences. If a sentence or bullet begins repeating, stop that repetition and continue with the next distinct legal point.
 - Keep each bullet focused on one distinct requirement, limitation, or consequence. Combine closely related points when that improves clarity, but do not omit legally important distinctions.
 - Apply this format consistently to each applicable exception or doctrine, including consent, exigent circumstances, automobile searches, searches incident to arrest, and plain view when those subjects are relevant. Give each doctrine its own introductory statement and its own bullets; do not blend different exceptions together.
 - Use plain text headings and hyphen bullets, consistent with the app's display. Avoid repetitive prose, filler, and restating a rule after its elements have already been listed.
@@ -585,9 +629,12 @@ ${question}`;
         modelResult.output,
         choiceMessage && choiceMessage.content
       ];
-      const answer = answerCandidates.find(value =>
+      const rawAnswer = answerCandidates.find(value =>
         typeof value === "string" && value.trim().length > 0
       );
+      const answer = typeof rawAnswer === "string"
+        ? cleanGeneratedAnswer(rawAnswer)
+        : rawAnswer;
 
       if (typeof answer !== "string") {
         return json({
