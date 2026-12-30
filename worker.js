@@ -275,15 +275,31 @@ export default {
           return json(failure, 502);
         }
 
-        // Fall back to the selected case name when citation lookup returns no cluster.
-        const hasCitationCluster = lookupData.some(item =>
-          Array.isArray(item.clusters) && item.clusters.some(cluster => cluster && cluster.id)
-        );
+        // Confirm that citation lookup returned the case the user actually selected.
+        // A valid citation response can still point to an unrelated or misidentified
+        // record; do not let that suppress the selected-case-name fallback.
         const selectedCaseName = typeof body.caseName === "string" ? body.caseName.trim() : "";
         const selectedYear = typeof body.year === "string" ? body.year.trim() : "";
+        const normalizeCaseName = value => String(value || "")
+          .toLowerCase()
+          .replace(/\\b(v|versus)\\.?\\b/g, " v ")
+          .replace(/[^a-z0-9]+/g, " ")
+          .replace(/\\s+/g, " ")
+          .trim();
+        const normalizedSelectedName = normalizeCaseName(selectedCaseName);
+        const clusterMatchesSelectedCase = cluster => {
+          const returnedName = normalizeCaseName(cluster && (cluster.case_name || cluster.caseName || cluster.case_name_full));
+          return Boolean(returnedName && normalizedSelectedName &&
+            (returnedName === normalizedSelectedName ||
+             returnedName.includes(normalizedSelectedName) ||
+             normalizedSelectedName.includes(returnedName)));
+        };
+        const hasSelectedCaseCluster = lookupData.some(item =>
+          Array.isArray(item.clusters) && item.clusters.some(cluster => cluster && cluster.id && clusterMatchesSelectedCase(cluster))
+        );
         let caseNameFallbackUsed = false;
         let caseNameFallbackStatus = "not_needed";
-        if (!hasCitationCluster && selectedCaseName) {
+        if (!hasSelectedCaseCluster && selectedCaseName) {
           const safeName = selectedCaseName.replace(/\\/g, " ").replace(/"/g, "\\\"");
           const query = 'caseName:"' + safeName + '"' +
             (/^\d{4}$/.test(selectedYear)
@@ -320,9 +336,20 @@ export default {
             }));
             if (fallbackClusters.length) {
               lookupData = [{ citation: sourceText, status: "case_name_fallback", clusters: fallbackClusters }];
+            } else {
+              // Never display a different case merely because its reporter citation
+              // happened to resolve. Keep only records whose names match the selection.
+              lookupData = lookupData.map(item => ({
+                ...item,
+                clusters: (Array.isArray(item.clusters) ? item.clusters : []).filter(clusterMatchesSelectedCase)
+              }));
             }
           } else {
             caseNameFallbackStatus = "search_http_" + searchResponse.status;
+            lookupData = lookupData.map(item => ({
+              ...item,
+              clusters: (Array.isArray(item.clusters) ? item.clusters : []).filter(clusterMatchesSelectedCase)
+            }));
           }
         }
         const found = [];
