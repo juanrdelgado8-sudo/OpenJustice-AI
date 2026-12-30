@@ -113,7 +113,25 @@ footer{text-align:center;padding:24px;color:#bdc9d8}
 
 <script>
 const OPENJUSTICE_API_URL = "https://mute-bar-2198openjustice-api.openjustice-ai.workers.dev";
+const OPENJUSTICE_SESSION_KEY = "openjustice-ai-session-affinity-v1";
 let latestResearchDiagnostics = null;
+
+function getOpenJusticeSessionId(){
+  try {
+    let value = localStorage.getItem(OPENJUSTICE_SESSION_KEY);
+    if (!value || !/^[A-Za-z0-9_-]{16,80}$/.test(value)) {
+      value = (typeof crypto !== "undefined" && crypto.randomUUID)
+        ? crypto.randomUUID().replace(/-/g, "")
+        : (typeof crypto !== "undefined" && crypto.getRandomValues
+          ? Array.from(crypto.getRandomValues(new Uint8Array(24)), byte => byte.toString(16).padStart(2, "0")).join("")
+          : Array.from({length: 48}, () => Math.floor(Math.random() * 16).toString(16)).join(""));
+      localStorage.setItem(OPENJUSTICE_SESSION_KEY, value);
+    }
+    return value;
+  } catch (error) {
+    return "";
+  }
+}
 
 async function research(){
   const jurisdiction = document.getElementById("jurisdiction").value;
@@ -139,7 +157,10 @@ async function research(){
       cache: "no-store",
       // text/plain keeps this a simple cross-origin request and avoids
       // a browser OPTIONS preflight. The Worker still parses the JSON body.
-      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      headers: {
+        "Content-Type": "text/plain;charset=UTF-8",
+        ...(getOpenJusticeSessionId() ? { "X-OpenJustice-Session": getOpenJusticeSessionId() } : {})
+      },
       body: JSON.stringify({
         jurisdiction: jurisdiction,
         area: area,
@@ -161,6 +182,10 @@ async function research(){
       timing: data.timing || null,
       providerStatus: response.status,
       model: data.model || "Not returned",
+      usage: data.usage || null,
+      finishReason: data.finishReason || null,
+      systemPromptCharacters: data.systemPromptCharacters || null,
+      userPromptCharacters: data.userPromptCharacters || null,
       responseCharacters: typeof data.response === "string" ? data.response.length : 0,
       questionCharacters: question.length,
       completedAt: new Date().toISOString()
@@ -216,11 +241,16 @@ function showProviderDiagnostics(){
     "<p><strong>Reading provider response body:</strong> " + seconds(bodyMs) + "</p>" +
     "<p><strong>Unaccounted provider timing difference:</strong> " + (providerGap === null ? "Not available" : seconds(providerGap)) + "</p>" +
     "<p><strong>Model:</strong> " + escapeHTML(String(d.model)) + "</p>" +
+    "<p><strong>Prompt tokens:</strong> " + escapeHTML(String(d.usage && d.usage.prompt_tokens != null ? d.usage.prompt_tokens : "Not returned")) + "</p>" +
+    "<p><strong>Completion tokens:</strong> " + escapeHTML(String(d.usage && d.usage.completion_tokens != null ? d.usage.completion_tokens : "Not returned")) + "</p>" +
+    "<p><strong>Cached prompt tokens:</strong> " + escapeHTML(String(d.usage && d.usage.prompt_tokens_details && d.usage.prompt_tokens_details.cached_tokens != null ? d.usage.prompt_tokens_details.cached_tokens : "Not reported")) + "</p>" +
+    "<p><strong>Finish reason:</strong> " + escapeHTML(String(d.finishReason || "Not returned")) + "</p>" +
+    "<p><strong>System prompt size:</strong> " + escapeHTML(String(d.systemPromptCharacters || "Not returned")) + " characters</p>" +
     "<p><strong>HTTP status:</strong> " + escapeHTML(String(d.providerStatus)) + "</p>" +
     "<p><strong>Answer size:</strong> " + escapeHTML(String(d.responseCharacters)) + " characters</p>" +
     "<p><strong>Question size:</strong> " + escapeHTML(String(d.questionCharacters)) + " characters</p>" +
     "<p><strong>Completed:</strong> " + escapeHTML(d.completedAt) + "</p>" +
-    "<p class='small'>How to read this: a large provider total means the delay is at the AI service or its network response. A large response-body time means the model is taking longer to deliver its generated text. If provider total is low but Submit time is high, the extra delay is outside the measured provider request. This reports the latest request only and does not make another AI call.</p></div>";
+    "<p class='small'>How to read this: a large provider total means the delay is at the AI service or its network response. Prompt and completion token counts help distinguish prompt-processing time from answer-generation workload. Cached prompt tokens show whether the provider reused the repeated system instructions. This reports the latest request only and does not make another AI call.</p></div>";
   panel.hidden = false;
 }
 
