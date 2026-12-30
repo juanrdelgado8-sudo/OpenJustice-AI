@@ -225,7 +225,7 @@ function showProviderDiagnostics(){
 }
 
 function extractCaseReferences(sourceText){
-  const casePattern = /\b([A-Z][A-Za-z’'.&-]*(?:\s+[A-Z][A-Za-z’'.&-]*){0,5}\s+v\.\s+[A-Z][A-Za-z’'.&-]*(?:\s+[A-Z][A-Za-z’'.&-]*){0,6})(?:\s*\((\d{4})\))?/g;
+  const casePattern = /\b((?:In\s+re|Ex\s+parte|Matter\s+of)\s+[A-Z][A-Za-z’'.&-]*(?:\s+(?:[A-Z][A-Za-z’'.&-]*|of|the|and|for|on|ex|rel\.|in|re|a|an|to|by|at|from)){0,7}|[A-Z][A-Za-z’'.&-]*(?:\s+(?:[A-Z][A-Za-z’'.&-]*|of|the|and|for|on|ex|rel\.|in|re|a|an|to|by|at|from)){0,5}\s+v\.\s+[A-Z][A-Za-z’'.&-]*(?:\s+(?:[A-Z][A-Za-z’'.&-]*|of|the|and|for|on|ex|rel\.|in|re|a|an|to|by|at|from)){0,7})(?:\s*\((\d{4})\))?/g;
   const reporterPattern = /\b\d{1,4}\s+[A-Z][A-Za-z.]*(?:\s+[A-Z][A-Za-z.]*)?\s+\d{1,5}(?:,\s*\d{1,5})?\s+\(\d{4}\)/;
   const references = [];
   const seen = new Set();
@@ -357,8 +357,9 @@ async function verifyCitations(){
           (matches || "<p class='small'>No matching records were returned.</p>") + "</div>";
       }).join("");
 
+      const renderedCards = [citationCards, nameCards].filter(Boolean).join("");
       const rendered = "<h4>" + escapeHTML(selected.caseName) + "</h4>" +
-        (citationCards || nameCards || "<p class='small'>No citation or case-name results were returned for this case.</p>") +
+        (renderedCards || "<p class='small'>No citation or case-name results were returned for this case.</p>") +
         "<p class='small'>A database match does not establish that the case supports the legal proposition, remains good law, or controls in this jurisdiction. Confirm the opinion and later treatment using authoritative sources. Database record dates are not necessarily decision dates.</p>";
       cache.set(cacheKey, rendered);
       resultPanel.innerHTML = rendered;
@@ -372,7 +373,7 @@ async function verifyCitations(){
 }
 
 function extractCaseCitationPairs(sourceText){
-  const casePattern = /\b([A-Z][A-Za-z’'.&-]*(?:\s+[A-Z][A-Za-z’'.&-]*){0,5}\s+v\.\s+[A-Z][A-Za-z’'.&-]*(?:\s+[A-Z][A-Za-z’'.&-]*){0,6})/g;
+  const casePattern = /\b((?:In\s+re|Ex\s+parte|Matter\s+of)\s+[A-Z][A-Za-z’'.&-]*(?:\s+(?:[A-Z][A-Za-z’'.&-]*|of|the|and|for|on|ex|rel\.|in|re|a|an|to|by|at|from)){0,7}|[A-Z][A-Za-z’'.&-]*(?:\s+(?:[A-Z][A-Za-z’'.&-]*|of|the|and|for|on|ex|rel\.|in|re|a|an|to|by|at|from)){0,5}\s+v\.\s+[A-Z][A-Za-z’'.&-]*(?:\s+(?:[A-Z][A-Za-z’'.&-]*|of|the|and|for|on|ex|rel\.|in|re|a|an|to|by|at|from)){0,7})(?:\s*\((\d{4})\))?/g;
   const reporterPattern = /\b\d{1,4}\s+[A-Z][A-Za-z.]*(?:\s+[A-Z][A-Za-z.]*)?\s+\d{1,5}(?:,\s*\d{1,5})?\s+\(\d{4}\)/;
   const pairs = [];
   const seen = new Set();
