@@ -168,7 +168,7 @@ export default {
         }));
 
         // Search by case name when the answer has no reporter citations.
-        const casePattern = /\b([A-Z][A-Za-z’'.&-]*(?:\s+[A-Z][A-Za-z’'.&-]*){0,5}\s+v\.\s+[A-Z][A-Za-z’'.&-]*(?:\s+[A-Z][A-Za-z’'.&-]*){0,6})(?:\s*\((\d{4})\))?/g;
+        const casePattern = /\b((?:In\s+re|Ex\s+parte|Matter\s+of)\s+[A-Z][A-Za-z’'.&-]*(?:\s+(?:[A-Z][A-Za-z’'.&-]*|of|the|and|for|on|ex|rel\.|in|re|a|an|to|by|at|from)){0,7}|[A-Z][A-Za-z’'.&-]*(?:\s+(?:[A-Z][A-Za-z’'.&-]*|of|the|and|for|on|ex|rel\.|in|re|a|an|to|by|at|from)){0,5}\s+v\.\s+[A-Z][A-Za-z’'.&-]*(?:\s+(?:[A-Z][A-Za-z’'.&-]*|of|the|and|for|on|ex|rel\.|in|re|a|an|to|by|at|from)){0,7})(?:\s*\((\d{4})\))?/g;
         const caseLeads = [];
         let caseMatch;
         while ((caseMatch = casePattern.exec(textToVerify)) !== null) {
@@ -180,7 +180,10 @@ export default {
         }
 
         const caseNameSearches = [];
-        if (citations.length === 0 && caseLeads.length > 0) {
+        const hasCitationMatch = citations.some(item =>
+          item.status === 200 || (Array.isArray(item.matches) && item.matches.length > 0)
+        );
+        if (!hasCitationMatch && caseLeads.length > 0) {
           for (const lead of caseLeads) {
             const query = 'caseName:"' + lead.name + '"' +
               (lead.year ? " AND dateFiled:[" + lead.year + "-01-01 TO " + lead.year + "-12-31]" : "");
