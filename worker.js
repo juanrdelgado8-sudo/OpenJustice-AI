@@ -71,7 +71,7 @@ function cleanGeneratedAnswer(value) {
 
     if (isBullet && previousIsBullet && nextIsBullet &&
         previous.length >= 45 && next === previous &&
-        current !== previous && current.startsWith(previous.slice(0, Math.min(38, previous.length)))) {
+        current !== previous && current.startsWith(previous.slice(0, Math.min(30, previous.length)))) {
       continue;
     }
 
