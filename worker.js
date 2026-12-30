@@ -42,11 +42,11 @@ function json(data, status = 200) {
 }
 
 function cleanGeneratedAnswer(value) {
-  const lines = String(value).replace(/\\r\\n?/g, "\\n").split("\\n");
+  const lines = String(value).replace(/\r\n?/g, "\n").split("\n");
   const output = [];
   const normalize = line => line
-    .replace(/^\\s*[-*•]\\s*/, "")
-    .replace(/\\s+/g, " ")
+    .replace(/^\s*[-*•]\s*/, "")
+    .replace(/\s+/g, " ")
     .replace(/[.。!?;:,]+$/g, "")
     .trim()
     .toLowerCase();
@@ -59,20 +59,16 @@ function cleanGeneratedAnswer(value) {
       continue;
     }
 
-    const isBullet = /^\\s*[-*•]\\s+/.test(line);
+    const isBullet = /^\s*[-*•]\s+/.test(line);
     const previousLine = output.length ? output[output.length - 1] : "";
     const previous = normalize(previousLine);
     const nextLine = lines.slice(i + 1).find(item => normalize(item));
     const next = nextLine ? normalize(nextLine) : "";
-    const previousIsBullet = /^\\s*[-*•]\\s+/.test(previousLine);
-    const nextIsBullet = nextLine ? /^\\s*[-*•]\\s+/.test(nextLine) : false;
+    const previousIsBullet = /^\s*[-*•]\s+/.test(previousLine);
+    const nextIsBullet = nextLine ? /^\s*[-*•]\s+/.test(nextLine) : false;
 
-    // Remove exact repeated adjacent bullets.
     if (isBullet && previousIsBullet && current === previous) continue;
 
-    // A malformed fragment sometimes interrupts a repeated bullet loop.
-    // Remove it only when the same substantial bullet appears immediately
-    // before and after it; preserve distinct legal points elsewhere.
     if (isBullet && previousIsBullet && nextIsBullet &&
         previous.length >= 45 && next === previous &&
         current !== previous && current.startsWith(previous.slice(0, Math.min(38, previous.length)))) {
@@ -82,7 +78,7 @@ function cleanGeneratedAnswer(value) {
     output.push(line.trimEnd());
   }
 
-  return output.join("\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
+  return output.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 export default {
