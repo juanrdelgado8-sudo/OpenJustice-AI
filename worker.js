@@ -107,6 +107,14 @@ export default {
     }
 
     if (url.pathname === "/verify-citations" && request.method === "POST") {
+      const activeCooldown = await getCourtListenerCooldown();
+      if (activeCooldown) {
+        return json({
+          ...activeCooldown,
+          cooldownActive: true,
+          error: "CourtListener is temporarily rate-limited. Please wait before trying again."
+        }, 429);
+      }
       if (!env.COURTLISTENER_API_TOKEN) {
         return json({
           error: "Citation verification is not configured yet.",
@@ -144,6 +152,17 @@ export default {
           }
         );
 
+        if (lookupResponse.status === 429) {
+          const retryAfter = lookupResponse.headers.get("Retry-After") || null;
+          const failure = {
+            error: "CourtListener is temporarily rate-limited. Please wait before trying again.",
+            providerStatus: 429,
+            providerRetryAfter: retryAfter,
+            cooldownActive: true
+          };
+          await saveCourtListenerCooldown(failure, retryAfter);
+          return json(failure, 429);
+        }
         const lookupData = await lookupResponse.json();
         if (!lookupResponse.ok || !Array.isArray(lookupData)) {
           return json({
@@ -213,6 +232,17 @@ export default {
             const searchResponse = await fetch(searchUrl, {
               headers: { "Authorization": `Token ${env.COURTLISTENER_API_TOKEN}` }
             });
+            if (searchResponse.status === 429) {
+              const retryAfter = searchResponse.headers.get("Retry-After") || null;
+              const failure = {
+                error: "CourtListener is temporarily rate-limited. Please wait before trying again.",
+                providerStatus: 429,
+                providerRetryAfter: retryAfter,
+                cooldownActive: true
+              };
+              await saveCourtListenerCooldown(failure, retryAfter);
+              return json(failure, 429);
+            }
             if (!searchResponse.ok) {
               caseNameSearches.push({ caseName: lead.name, year: lead.year, status: "search_error", matches: [] });
               continue;
