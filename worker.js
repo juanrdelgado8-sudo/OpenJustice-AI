@@ -29,7 +29,7 @@ async function saveCourtListenerCooldown(payload, retryAfter) {
 }
 
 function json(data, status = 200) {
-  return new Response(JSON.stringify({ ...data, workerBuild: "oj-opinion-perf-20261229-a" }), {
+  return new Response(JSON.stringify({ ...data, workerBuild: "oj-opinion-match-20261230-b" }), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
@@ -282,9 +282,9 @@ export default {
         const selectedYear = typeof body.year === "string" ? body.year.trim() : "";
         const normalizeCaseName = value => String(value || "")
           .toLowerCase()
-          .replace(/\\b(v|versus)\\.?\\b/g, " v ")
+          .replace(/\b(?:v|versus)\.?(?=\s|$)/g, " v ")
           .replace(/[^a-z0-9]+/g, " ")
-          .replace(/\\s+/g, " ")
+          .replace(/\s+/g, " ")
           .trim();
         const normalizedSelectedName = normalizeCaseName(selectedCaseName);
         const clusterMatchesSelectedCase = cluster => {
