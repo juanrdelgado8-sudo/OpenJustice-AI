@@ -29,7 +29,7 @@ async function saveCourtListenerCooldown(payload, retryAfter) {
 }
 
 function json(data, status = 200) {
-  return new Response(JSON.stringify({ ...data, workerBuild: "oj-opinion-match-20261230-b" }), {
+  return new Response(JSON.stringify({ ...data, workerBuild: "oj-selected-case-citation-fallback-20261230-c" }), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
@@ -185,9 +185,9 @@ export default {
         // actually identifies one of the case names in this request.
         const normalizeCaseName = value => String(value || "")
           .toLowerCase()
-          .replace(/\\b(?:v|versus)\\.?(?=\\s|$)/g, " v ")
+          .replace(/\b(?:v|versus)\.?(?=\s|$)/g, " v ")
           .replace(/[^a-z0-9]+/g, " ")
-          .replace(/\\s+/g, " ")
+          .replace(/\s+/g, " ")
           .trim();
         const hasCitationMatch = lookupData.some(item =>
           Array.isArray(item.clusters) && item.clusters.some(cluster => {
