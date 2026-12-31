@@ -29,7 +29,7 @@ async function saveCourtListenerCooldown(payload, retryAfter) {
 }
 
 function json(data, status = 200) {
-  return new Response(JSON.stringify({ ...data, workerBuild: "oj-selected-case-citation-fallback-20261230-c" }), {
+  return new Response(JSON.stringify({ ...data, workerBuild: "oj-courtlistener-verify-cooldown-20261230-d" }), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
