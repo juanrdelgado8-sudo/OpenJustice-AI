@@ -301,11 +301,10 @@ async function verifyCitations(){
 
   const picker = panel.querySelector(".case-picker");
   const cache = new Map();
-  let requestInProgress = false;
 
   picker.addEventListener("click", async event => {
     const button = event.target.closest("[data-verify-case-index]");
-    if (!button || requestInProgress) return;
+    if (!button || button.disabled) return;
     const index = Number(button.getAttribute("data-verify-case-index"));
     const selected = references[index];
     const entry = button.closest(".case-entry");
@@ -326,8 +325,7 @@ async function verifyCitations(){
       return;
     }
 
-    requestInProgress = true;
-    picker.querySelectorAll("button").forEach(item => item.disabled = true);
+    button.disabled = true;
     resultPanel.innerHTML = "<p class='small'>Checking only " + escapeHTML(selected.caseName) + "...</p>";
 
     try {
@@ -396,8 +394,7 @@ async function verifyCitations(){
     } catch (error) {
       resultPanel.innerHTML = "<h4>" + escapeHTML(selected.caseName) + "</h4><p class='small'>Verification unavailable: " + escapeHTML(error.message) + "</p>";
     } finally {
-      requestInProgress = false;
-      picker.querySelectorAll("button").forEach(item => item.disabled = false);
+      button.disabled = false;
     }
   });
 }
@@ -491,11 +488,10 @@ async function retrieveOpinions(){
 
   const picker = panel.querySelector(".case-picker");
   const cachedResults = new Map();
-  let requestInProgress = false;
 
   picker.addEventListener("click", async event => {
     const button = event.target.closest("[data-case-index]");
-    if (!button || requestInProgress) return;
+    if (!button || button.disabled) return;
     const index = Number(button.getAttribute("data-case-index"));
     const selected = pairs[index];
     const entry = button.closest(".case-entry");
@@ -515,8 +511,7 @@ async function retrieveOpinions(){
       return;
     }
 
-    requestInProgress = true;
-    picker.querySelectorAll("button").forEach(item => item.disabled = true);
+    button.disabled = true;
     resultPanel.innerHTML = "<p class='small'>Retrieving only " + escapeHTML(selected.caseName) + "...</p>";
 
     const controller = new AbortController();
@@ -555,8 +550,7 @@ async function retrieveOpinions(){
       resultPanel.innerHTML = "<p class='small'>Could not retrieve " + escapeHTML(selected.caseName) + ": " + escapeHTML(message) + "</p>";
     } finally {
       clearTimeout(retrievalTimeout);
-      requestInProgress = false;
-      picker.querySelectorAll("button").forEach(item => item.disabled = false);
+      button.disabled = false;
     }
   });
 }
