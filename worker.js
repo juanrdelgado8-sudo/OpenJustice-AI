@@ -180,8 +180,29 @@ export default {
         }
 
         const caseNameSearches = [];
-        const hasCitationMatch = citations.some(item =>
-          item.status === 200 || (Array.isArray(item.matches) && item.matches.length > 0)
+        // A citation lookup may return a valid record for a different case.
+        // Only suppress the selected case-name fallback when a returned cluster
+        // actually identifies one of the case names in this request.
+        const normalizeCaseName = value => String(value || "")
+          .toLowerCase()
+          .replace(/\\b(?:v|versus)\\.?(?=\\s|$)/g, " v ")
+          .replace(/[^a-z0-9]+/g, " ")
+          .replace(/\\s+/g, " ")
+          .trim();
+        const hasCitationMatch = lookupData.some(item =>
+          Array.isArray(item.clusters) && item.clusters.some(cluster => {
+            const returnedName = normalizeCaseName(
+              cluster && (cluster.case_name || cluster.case_name_full || cluster.caseName)
+            );
+            return Boolean(returnedName && caseLeads.some(lead => {
+              const requestedName = normalizeCaseName(lead.name);
+              return requestedName && (
+                returnedName === requestedName ||
+                returnedName.includes(requestedName) ||
+                requestedName.includes(returnedName)
+              );
+            }));
+          })
         );
         if (!hasCitationMatch && caseLeads.length > 0) {
           for (const lead of caseLeads) {
